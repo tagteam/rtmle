@@ -1,8 +1,8 @@
 continuous_prepare_rtmle <- function(x, ...) {
     if (!all(c("treatment", "covariate") %in% names(x$continuous_event_roles)))
         stop("Declare treatment_events and covariate_events in add_continuous_data (use NULL for no covariate events).")
-    continuous_validate_treatment_events(x$continuous_event_roles$treatment)
-    continuous_validate_treatment_data(x$long_data$timevar_data$A)
+    continuous_validate_treatment_events(x$continuous_event_roles$treatment, allow_time_table = TRUE)
+    continuous_validate_treatment_data(x$long_data$timevar_data$A, x$continuous_carry_forward_treatment)
     supplied <- list(...)
     removed <- intersect(names(supplied), c("start_followup_date", "baseline_lookback"))
     if (length(removed))

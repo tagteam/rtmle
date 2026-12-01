@@ -12,8 +12,8 @@
 #'   event times, as durations since baseline. Only subjects with a
 #'   competing event need a row. Durations need to be called \code{time}.
 #' @param timevar_data A named list of treatment and covariate tables, each
-#'   with subject identifiers and times since baseline. The treatment
-#'   table also needs a \code{value} column. Durations need to be called \code{time}.
+#'   with subject identifiers and times since baseline. Point treatment tables
+#'   also need a \code{value} column. Durations need to be called \code{time}.
 #' @param event_data An optional wide event table with identifier and time
 #'   columns named as configured in \code{rtmle_init}, an \code{event} column,
 #'   an \code{A} column, and any time-varying covariate columns. Event labels
@@ -29,15 +29,33 @@
 #'   identifier/time data frame, or
 #'   \code{NULL} for none. With \code{event_data}, use event labels or
 #'   \code{NULL}. Treatment and measurement events may coincide.
+#' @param carry_forward_treatment Logical. With \code{TRUE}, a treatment
+#'   opportunity without a new value uses the subject's most recent
+#'   treatment value. Omit the treatment update from the separate \code{A}
+#'   table or use \code{NA} in the \code{A} column of \code{event_data}.
+#'   Supply the initial state and record every treatment change. The default,
+#'   \code{FALSE}, requires a value at each treatment opportunity. Omitting
+#'   this argument on later calls retains the object's setting.
 #' @details 
 #' Use numeric times since baseline. Add baseline data with
 #' \code{\link{add_baseline_data}}, then use \code{\link{prepare_rtmle_data}}
 #' to assemble the event histories.
 #' 
-#' Record binary treatment \code{A} at every treatment opportunity. For
-#' baseline \code{A}, a supplied baseline value takes precedence. Otherwise,
-#' RTMLE uses the latest treatment at or before time zero, or 0 if none is
-#' recorded.
+#' Treatment \code{A} takes binary values. With
+#' \code{carry_forward_treatment = TRUE}, the separate \code{A} table can
+#' contain \code{start_date} and \code{end_date} instead of point times.
+#' Intervals include their start and exclude their end. An optional binary
+#' \code{value} column identifies on-treatment intervals, with all intervals
+#' treated as on-treatment when the column is omitted. Treatment is 1 during
+#' any on-treatment interval and 0 outside those intervals. Include \code{"A"}
+#' in \code{treatment_events} to mark interval starts and the ends of
+#' uninterrupted on-treatment periods as opportunities.
+#'
+#' A supplied baseline \code{A} or \code{A_0} sets the baseline assignment.
+#' With interval treatment, the exposure state at time zero initializes the
+#' follow-up history. With point treatment, the baseline assignment initializes
+#' that history. If baseline assignment is omitted, RTMLE initializes it from
+#' the treatment data at or before time zero, with 0 when there is no record.
 #'
 #' The time-varying covariate data is supplied either in \code{event_data}
 #' which has the data fully prepared or in \code{timevar_data}
@@ -112,9 +130,16 @@
 #' @export
 add_continuous_data <- function(x, outcome_data, censored_data, competing_data,
                                 timevar_data, treatment_events, covariate_events,
-                                event_data, time_covariates = NULL, ...) {
+                                event_data, time_covariates = NULL, ...,
+                                carry_forward_treatment = FALSE) {
     if (!inherits(x, "rtmle") || !isTRUE(x$continuous_time))
         stop("Initialize x with rtmle_init(continuous_time = TRUE).")
+    if (!missing(carry_forward_treatment)) {
+        if (!is.logical(carry_forward_treatment) ||
+            length(carry_forward_treatment) != 1L || is.na(carry_forward_treatment))
+            stop("carry_forward_treatment must be TRUE or FALSE.")
+        x$continuous_carry_forward_treatment <- carry_forward_treatment
+    }
     if (!missing(event_data)) {
         if (!missing(outcome_data) || !missing(censored_data) || !missing(competing_data) ||
             !missing(timevar_data) || length(list(...)))
@@ -122,13 +147,17 @@ add_continuous_data <- function(x, outcome_data, censored_data, competing_data,
         if (missing(treatment_events) || missing(covariate_events))
             stop("Declare both treatment_events and covariate_events for event_data; use NULL for no covariate events.")
         # Convert the combined format once, then use the same path as separate tables.
-        event_streams <- continuous_split_event_data(x, event_data, treatment_events,
-                                                     covariate_events, time_covariates)
+        event_streams <- continuous_split_event_data(
+            x, event_data, treatment_events, covariate_events, time_covariates,
+            carry_forward_treatment = isTRUE(x$continuous_carry_forward_treatment)
+        )
         recorded_A <- attr(event_streams, "covariate_event_A", exact = TRUE)
+        treatment_times <- attr(event_streams, "treatment_event_times", exact = TRUE)
         x$long_data$timevar_data <- NULL
         x$continuous_covariate_event_A <- NULL
         x <- do.call(add_continuous_data, c(list(x = x), event_streams))
         x$continuous_covariate_event_A <- recorded_A
+        if (!is.null(treatment_times)) x$continuous_event_roles$treatment <- treatment_times
         return(x)
     }
     if (!missing(time_covariates)) stop("time_covariates is only used with event_data.")
@@ -140,7 +169,7 @@ add_continuous_data <- function(x, outcome_data, censored_data, competing_data,
     if (!missing(timevar_data)) args$timevar_data <- timevar_data
     x <- do.call(add_long_data, args)
     if (!missing(censored_data) && !is.null(censored_data)) x$continuous_inferred_censoring <- NULL
-    continuous_validate_treatment_data(x$long_data$timevar_data$A)
+    continuous_validate_treatment_data(x$long_data$timevar_data$A, x$continuous_carry_forward_treatment)
     for (part in intersect(names(args), c("outcome_data", "censored_data", "competing_data")))
         if (is.data.frame(args[[part]]) && nrow(args[[part]]) == 0L)
             x$long_data[[part]] <- NULL

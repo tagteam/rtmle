@@ -90,6 +90,18 @@ test_that("insufficient follow-up and censoring before every outcome are flagged
     expect_error(discretize_data(incomplete), "Missing values in end of followup")
 })
 
+test_that("explicit empty terminal tables yield event-free discrete histories", {
+    x <- rtmle_init(0:3, name_id = "id", name_outcome = "Y",
+                    name_competing = "D", name_censoring = "C")
+    x <- add_baseline_data(x, data.frame(id = 1:2))
+    empty <- data.frame(id = integer(), date = numeric())
+    x <- add_long_data(x, outcome_data = empty, competing_data = empty, censored_data = empty)
+    prepared <- prepare_rtmle_data(discretize_data(x))$prepared_data
+    expect_equal(prepared$Y_3, c(0, 0))
+    expect_equal(prepared$D_2, c(0, 0))
+    expect_equal(as.character(prepared$C_3), rep("uncensored", 2))
+})
+
 test_that("widen_outcome can read original event dates and rejects repeated terminal dates", {
     x <- rtmle_init(time_grid = 0:2, name_id = "id", name_outcome = "Y",
                     name_censoring = "C", name_competing = "D")

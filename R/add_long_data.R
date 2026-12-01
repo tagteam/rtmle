@@ -36,6 +36,8 @@
 #'   Supply calendar dates or numeric durations since the start of follow-up.
 #'   If an outcome, censoring, or competing-event table contains multiple
 #'   rows for one subject, the earliest row is stored.
+#'   An empty table with the identifier and date columns indicates that no
+#'   events of that type were observed.
 #'
 #'   For continuous-time analyses, use the time column configured in
 #'   \code{\link{rtmle_init}} or \code{date}. Supply numeric durations
@@ -166,8 +168,10 @@ add_long_data <- function(x,
     }
     nv = c(list(outcome_data,censored_data,competing_data))
     names(nv) = c("outcome_data","censored_data","competing_data")
-    # ignore empty data sets
-    nv = nv[sapply(nv,NROW)>0]
+    nv <- nv[vapply(nv, function(records) {
+        NROW(records) > 0L || (!continuous && is.data.frame(records) &&
+                              all(c(id_name, "date") %in% names(records)))
+    }, logical(1))]
     # check if id variable is stored
     for (name in names(nv)){
         if (!is.data.frame(nv[[name]])) {

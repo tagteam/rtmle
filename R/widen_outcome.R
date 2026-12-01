@@ -30,8 +30,7 @@ widen_outcome <- function(x,
     #       c) once censored both outcome and death variables are NA
     #
     censored_variables <- NULL
-    if (length(x$names$censoring)>0 && !is.null(censored_data) &&
-        NROW(censored_data)>0){
+    if (length(x$names$censoring)>0 && !is.null(censored_data)){
         if (any(duplicated(censored_data[[x$names$id]]))){
             stop("Duplicated person id in dates for censoring risks.")
         }
@@ -62,8 +61,7 @@ widen_outcome <- function(x,
         }
     }
     competing_variables <- NULL
-    if (length(x$names$competing)>0 && !is.null(competing_data) &&
-        NROW(competing_data)>0){
+    if (length(x$names$competing)>0 && !is.null(competing_data)){
         if (any(duplicated(competing_data[[x$names$id]]))){
             stop("Duplicated person id in dates for competing risks.")
         }

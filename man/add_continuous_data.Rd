@@ -14,7 +14,8 @@ add_continuous_data(
   covariate_events,
   event_data,
   time_covariates = NULL,
-  ...
+  ...,
+  carry_forward_treatment = FALSE
 )
 }
 \arguments{
@@ -33,8 +34,8 @@ event times, as durations since baseline. Only subjects with a
 competing event need a row. Durations need to be called \code{time}.}
 
 \item{timevar_data}{A named list of treatment and covariate tables, each
-with subject identifiers and times since baseline. The treatment
-table also needs a \code{value} column. Durations need to be called \code{time}.}
+with subject identifiers and times since baseline. Point treatment tables
+also need a \code{value} column. Durations need to be called \code{time}.}
 
 \item{treatment_events}{A nonempty character vector naming distinct tables in
 \code{timevar_data}, each with one row per treatment event time, or event
@@ -58,6 +59,14 @@ excluding \code{A}. With \code{NULL}, infer them from the other columns;
 \item{...}{Named data-frame arguments for treatment or time-varying
 covariates. This is an alternative to passing those data frames through
 \code{timevar_data}.}
+
+\item{carry_forward_treatment}{Logical. With \code{TRUE}, a treatment
+opportunity without a new value uses the subject's most recent
+treatment value. Omit the treatment update from the separate \code{A}
+table or use \code{NA} in the \code{A} column of \code{event_data}.
+Supply the initial state and record every treatment change. The default,
+\code{FALSE}, requires a value at each treatment opportunity. Omitting
+this argument on later calls retains the object's setting.}
 }
 \value{
 The rtmle object, ready for \code{prepare_rtmle_data}.
@@ -70,10 +79,21 @@ Use numeric times since baseline. Add baseline data with
 \code{\link{add_baseline_data}}, then use \code{\link{prepare_rtmle_data}}
 to assemble the event histories.
 
-Record binary treatment \code{A} at every treatment opportunity. For
-baseline \code{A}, a supplied baseline value takes precedence. Otherwise,
-RTMLE uses the latest treatment at or before time zero, or 0 if none is
-recorded.
+Treatment \code{A} takes binary values. With
+\code{carry_forward_treatment = TRUE}, the separate \code{A} table can
+contain \code{start_date} and \code{end_date} instead of point times.
+Intervals include their start and exclude their end. An optional binary
+\code{value} column identifies on-treatment intervals, with all intervals
+treated as on-treatment when the column is omitted. Treatment is 1 during
+any on-treatment interval and 0 outside those intervals. Include \code{"A"}
+in \code{treatment_events} to mark interval starts and the ends of
+uninterrupted on-treatment periods as opportunities.
+
+A supplied baseline \code{A} or \code{A_0} sets the baseline assignment.
+With interval treatment, the exposure state at time zero initializes the
+follow-up history. With point treatment, the baseline assignment initializes
+that history. If baseline assignment is omitted, RTMLE initializes it from
+the treatment data at or before time zero, with 0 when there is no record.
 
 The time-varying covariate data is supplied either in \code{event_data}
 which has the data fully prepared or in \code{timevar_data}

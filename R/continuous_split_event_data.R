@@ -1,7 +1,7 @@
 # Convert a single table of event marks and current values into the separate
 # streams used by add_long_data and the continuous-time preparation pipeline.
 continuous_split_event_data <- function(x, data, treatment_events, covariate_events,
-                                        time_covariates = NULL) {
+                                        time_covariates = NULL, carry_forward_treatment = FALSE) {
     if (!is.data.frame(data) || anyDuplicated(names(data)))
         stop("event_data must be a data frame with unique column names.")
     id <- x$names$id
@@ -50,7 +50,10 @@ continuous_split_event_data <- function(x, data, treatment_events, covariate_eve
     covariate_only_rows <- setdiff(covariate_rows, treatment_rows)
     terminal_rows <- which(marks %in% terminals)
     values <- data[["A"]][treatment_rows]
-    if (anyNA(values) || !all(as.character(values) %in% c("0", "1")))
+    observed_treatment <- !is.na(values)
+    if ((!carry_forward_treatment && any(!observed_treatment)) ||
+        (is.numeric(values) && any(is.nan(values))) ||
+        !all(as.character(values[observed_treatment]) %in% c("0", "1")))
         stop("Treatment A must have an observed binary value at each treatment event.")
     observed_A <- data[["A"]][covariate_only_rows]
     if (is.numeric(observed_A) && any(is.nan(observed_A) | is.infinite(observed_A)))
@@ -88,7 +91,7 @@ continuous_split_event_data <- function(x, data, treatment_events, covariate_eve
         measured <- optional_rows[!is.na(data[[variable]][optional_rows])]
         point(sort(unique(c(covariate_rows, measured))), variable)
     }
-    streams <- c(list(A = point(treatment_rows, "A")),
+    streams <- c(list(A = point(treatment_rows[observed_treatment], "A")),
                  stats::setNames(lapply(time_covariates, covariate_points), time_covariates))
     outcome <- rows(which(marks %in% terminal_labels$Y))
     competing <- rows(which(marks %in% terminal_labels$D))
@@ -97,6 +100,8 @@ continuous_split_event_data <- function(x, data, treatment_events, covariate_eve
     data.table::set(censored, j = "event", value = ifelse(marks[censored_rows] %in% terminal_labels$C, "C", "tauend"))
     result <- list(outcome_data = outcome, competing_data = competing, censored_data = censored,
                    timevar_data = streams, treatment_events = "A", covariate_events = unique(rows(covariate_rows)))
+    if (any(!observed_treatment))
+        attr(result, "treatment_event_times") <- unique(rows(treatment_rows))
     # Retain observed A on covariate-only rows for validation once baseline
     # data and date origins are available. These rows are not treatment events.
     recorded <- covariate_only_rows[!is.na(data[["A"]][covariate_only_rows])]

@@ -40,9 +40,9 @@ continuous_normalize_long_data <- function(x) {
     if (!is.null(streams) && (!is.list(streams) || is.null(names(streams)) ||
         anyNA(names(streams)) || any(!nzchar(names(streams))) || anyDuplicated(names(streams))))
         stop("timevar_data must be a named list of distinct tables.")
-    continuous_validate_treatment_data(streams$A)
+    continuous_validate_treatment_data(streams$A, x$continuous_carry_forward_treatment)
     if ("treatment" %in% names(x$continuous_event_roles))
-        continuous_validate_treatment_events(x$continuous_event_roles$treatment)
+        continuous_validate_treatment_events(x$continuous_event_roles$treatment, allow_time_table = TRUE)
     for (variable in names(streams))
         descriptions[[paste0("stream:", variable)]] <- describe(streams[[variable]], paste0("timevar_data$", variable))
     interval_variables <- names(streams)[vapply(streams, function(frame) {
@@ -51,7 +51,8 @@ continuous_normalize_long_data <- function(x) {
     x$continuous_interval_variables <- interval_variables
     for (role in c("treatment", "covariate")) {
         events <- x$continuous_event_roles[[role]]
-        if (is.character(events) && any(events %in% interval_variables))
+        blocked_intervals <- if (role == "treatment") setdiff(interval_variables, "A") else interval_variables
+        if (is.character(events) && any(events %in% blocked_intervals))
             stop("Treatment and covariate events must refer to tables with one row per event time, not exposure intervals.")
         if (is.data.frame(events))
             descriptions[[paste0("role:", role)]] <- describe(events, paste0(role, " events"), intervals = FALSE)
@@ -81,7 +82,7 @@ continuous_normalize_long_data <- function(x) {
     # covariate-event A value contradicts an earlier observed treatment event.
     # No treatment is assumed before the first recorded treatment event.
     if (!is.null(descriptions[["covariate_event_A"]]) &&
-        !is.null(descriptions[["stream:A"]])) {
+        !is.null(descriptions[["stream:A"]]) && !descriptions[["stream:A"]]$interval) {
         observed <- checked[["covariate_event_A"]]
         observed_time <- observed[[time_name]]
         observed <- observed[observed_time < 0]
@@ -140,8 +141,18 @@ continuous_normalize_long_data <- function(x) {
         data.table::setnames(frame, c("subject", "time"), c(id_name, time_name))
         frame
     }
-    interval_points <- function(frame, label) {
+    interval_points <- function(frame, label, treatment) {
         if (any(frame$start_date >= frame$end_date)) stop("Each interval end must follow its start in ", label, ".")
+        if (treatment) {
+            starts <- unique(frame[frame$start_date > 0, c(id_name, "start_date"), with = FALSE])
+            data.table::setnames(starts, "start_date", time_name)
+            if ("value" %in% names(frame)) {
+                values <- as.character(frame$value)
+                if (!all(values %in% c("0", "1")))
+                    stop("Treatment intervals must have binary 0/1 values in ", label, ".")
+                frame <- frame[values == "1"]
+            }
+        }
         groups <- split(seq_len(nrow(frame)), factor(match(frame[[id_name]], ids), levels = seq_along(ids)))
         pieces <- lapply(seq_along(ids), function(i) {
             rows <- groups[[i]]
@@ -167,6 +178,11 @@ continuous_normalize_long_data <- function(x) {
         })
         points <- data.table::rbindlist(pieces)
         data.table::setorderv(points, c(id_name, time_name))
+        if (treatment) {
+            # Keep all recorded dose starts, including unchanged assignments.
+            points <- unique(rbind(points, points[starts, on = c(id_name, time_name), roll = Inf]))
+            data.table::setorderv(points, c(id_name, time_name))
+        }
         attr(points, "continuous_interval") <- TRUE
         points
     }
@@ -266,7 +282,8 @@ continuous_normalize_long_data <- function(x) {
         if (startsWith(name, "stream:")) {
             variable <- substring(name, 8L)
             points <- if (description$interval)
-                interval_points(frame, description$label) else point_values(frame, variable, description$label)
+                interval_points(frame, description$label, treatment = variable == "A") else
+                    point_values(frame, variable, description$label)
             if (variable %in% interval_variables) attr(points, "continuous_interval") <- TRUE
             x$long_data$timevar_data[[variable]] <- points
         } else if (startsWith(name, "role:")) {

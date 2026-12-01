@@ -23,9 +23,11 @@ continuous_censoring_intervals <- function(prepared) {
     data.table::set(intervals, j = ".rtmle_start", value = starts)
     data.table::set(intervals, j = ".rtmle_stop", value = events$time)
     data.table::set(intervals, j = ".rtmle_censored", value = as.integer(events$event == "C"))
+    initial_A <- continuous_initial_treatment(prepared$initial_treatment, baseline)
     for (variable in variables) {
         values <- events[, data.table::shift(.SD[[1L]]), by = "id", .SDcols = variable]$V1
-        initial <- baseline[[paste0(variable, "_0")]][match(events$id[first], baseline$id)]
+        at_zero <- if (variable == "A") initial_A else baseline[[paste0(variable, "_0")]]
+        initial <- at_zero[match(events$id[first], baseline$id)]
         categorical <- is.factor(values) || is.factor(initial)
         if (categorical) {
             values <- as.character(values)

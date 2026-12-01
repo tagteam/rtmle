@@ -77,6 +77,26 @@ test_that("event tables preserve opportunities, multiple measurements, and termi
     expect_equal(a$A_3[1], 1)
 })
 
+test_that("event tables can carry treatment forward at visits with A set to NA", {
+    fixture <- event_table_fixture()
+    events <- fixture$events
+    review <- events$event == "review"
+    events$A[review] <- NA
+    expect_error(event_table_combined(fixture$baseline, events), "observed binary value")
+
+    # A recorded change wins when it coincides with a visit without an update.
+    events <- rbind(events, transform(events[events$id == 2 & events$event == "A", ],
+                                      event = "review", A = NA_real_))
+    sparse <- event_table_combined(fixture$baseline, events, carry_forward_treatment = TRUE)
+    reference <- prepare_rtmle_data(event_table_combined(fixture$baseline, fixture$events),
+                                    min_events = 0)
+    expect_equal(prepare_rtmle_data(sparse, min_events = 0)$prepared_data, reference$prepared_data)
+
+    events$A[which(review)[1L]] <- NaN
+    expect_error(event_table_combined(fixture$baseline, events, carry_forward_treatment = TRUE),
+                 "observed binary value")
+})
+
 test_that("covariate columns are inferred and A on non-treatment rows is ignored", {
     fixture <- event_table_fixture()
     x <- event_table_combined(fixture$baseline, fixture$events)

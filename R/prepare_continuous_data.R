@@ -69,8 +69,10 @@ prepare_continuous_data <- function(data, time_horizons, time_covariates,
     }
     censoring_data <- if (any(info$is_censored))
         events[!event %in% c("A", "L")][baseline, on = "id"] else NULL
-    structure(list(wide_data = wide, info = info, time_covariates = time_covariates,
-                   baseline_covariates = baseline_covariates,
-                   event_data = full_events, baseline_data = baseline,
-                   data_marginal_censoring = censoring_data), class = "prepare_data_continuous")
+    prepared <- structure(list(wide_data = wide, info = info, time_covariates = time_covariates,
+                               baseline_covariates = baseline_covariates,
+                               event_data = full_events, baseline_data = baseline,
+                               data_marginal_censoring = censoring_data), class = "prepare_data_continuous")
+    prepared$initial_treatment <- data$initial_treatment
+    prepared
 }

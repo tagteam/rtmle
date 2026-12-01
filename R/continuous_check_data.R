@@ -1,3 +1,8 @@
+continuous_initial_treatment <- function(initial_treatment, baseline) {
+    if (is.null(initial_treatment)) return(baseline$A_0)
+    initial_treatment$value[match(baseline$id, initial_treatment$id)]
+}
+
 continuous_check_data <- function(data, time_horizons, time_covariates, baseline_covariates) {
     id <- A <- NULL
     if (!is.numeric(time_horizons) || !length(time_horizons) ||
@@ -43,6 +48,9 @@ continuous_check_data <- function(data, time_horizons, time_covariates, baseline
     check_covariates(as.data.frame(events), time_covariates)
     if (!all(as.character(baseline$A_0) %in% c("0", "1")) ||
         !all(as.character(events$A) %in% c("0", "1"))) stop("Treatment A and A_0 must be binary (0/1).")
+    initial <- continuous_initial_treatment(data$initial_treatment, baseline)
+    if (!all(as.character(initial) %in% c("0", "1")))
+        stop("Initial treatment states must be binary (0/1).")
     events <- data.table::copy(data.table::as.data.table(events))
     data.table::setorderv(events, c("id", "time"))
     terminal <- !events$event %in% c("A", "L")
@@ -51,7 +59,8 @@ continuous_check_data <- function(data, time_horizons, time_covariates, baseline
         stop("Each subject must have exactly one terminal event, as their last event.")
     if (any(events$event == "tauend" & events$time < max(time_horizons)))
         stop("End of observation (tauend) must cover the largest time horizon.")
-    previous_A <- events[, c(as.character(baseline$A_0[match(id[1], baseline$id)]), utils::head(as.character(A), -1)), by = "id"]$V1
+    previous_A <- events[, c(as.character(initial[match(id[1], baseline$id)]),
+                             utils::head(as.character(A), -1)), by = "id"]$V1
     if (any(as.character(events$A[events$event != "A"]) != as.character(previous_A[events$event != "A"])))
         stop("Treatment may change only at an A event.")
     invisible(NULL)

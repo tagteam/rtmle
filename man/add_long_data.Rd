@@ -51,6 +51,8 @@ For discrete-time analyses, name the time column \code{date}.
   Supply calendar dates or numeric durations since the start of follow-up.
   If an outcome, censoring, or competing-event table contains multiple
   rows for one subject, the earliest row is stored.
+  An empty table with the identifier and date columns indicates that no
+  events of that type were observed.
 
   For continuous-time analyses, use the time column configured in
   \code{\link{rtmle_init}} or \code{date}. Supply numeric durations

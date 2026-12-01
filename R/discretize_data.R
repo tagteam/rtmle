@@ -717,16 +717,16 @@ discretize_data <- function(x,
         c(id_column, "outcome_date"),
         with = FALSE
     ]
-    if (NROW(outcome_for_widen) == 0L) {
+    if (nrow(outcome_data) > 0L && nrow(outcome_for_widen) == 0L) {
         stop("discretize_data: Object does not contain outcome dates or all outcome dates are administratively censored.")
     }
-    competing_for_widen <- if (!is.null(competing_data)) {
+    competing_for_widen <- if (length(x$names$competing) && !is.null(x$long_data$competing_data)) {
         pop[!is.na(competing_date) & is.finite(competing_date),
             c(id_column, "competing_date"), with = FALSE]
     } else {
         NULL
     }
-    censored_for_widen <- if (!is.null(censored_data)) {
+    censored_for_widen <- if (length(x$names$censoring) && !is.null(x$long_data$censored_data)) {
         pop[!is.na(censored_date) & is.finite(censored_date),
             c(id_column, "censored_date"), with = FALSE]
     } else {
