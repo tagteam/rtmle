@@ -61,15 +61,15 @@ run_rtmle_continuous <- function(x, targets = NULL, learner = NULL,
     parsed <- continuous_nuisance_learner(outcome_learner)
     parsed_grid <- if (!conservative && !missing(grid_learner)) continuous_nuisance_learner(grid_learner) else parsed
     for (spec in list(parsed, parsed_grid)) {
-        if (any(vapply(spec$learners, is_ipcw_glm_learner, logical(1)))) {
-            stop("ipcw_glm must be specified as a single continuous-time outcome or grid learner.")
+        if (any(vapply(spec$learners, is_weighted_ipcw_learner, logical(1)))) {
+            stop("Weighted IPCW learners must be specified as a single continuous-time outcome or grid learner.")
         }
     }
-    weighted_outcome <- is_ipcw_glm_learner(parsed)
+    weighted_outcome <- is_weighted_ipcw_learner(parsed)
     fit_propensity <- estimator != "sequential_regression"
     if (fit_propensity && weighted_outcome && missing(propensity_learner)) propensity_learner <- "learn_glm"
     parsed_propensity <- if (fit_propensity) continuous_nuisance_learner(propensity_learner)
-    if (is_ipcw_glm_learner(parsed_propensity)) stop("ipcw_glm is an outcome learner.")
+    if (is_weighted_ipcw_learner(parsed_propensity)) stop("Weighted IPCW learners are outcome learners.")
     prepared <- data.table::copy(x$continuous_prepared)
     model_options <- x$models$continuous
     # Cache only nuisance fits, which do not depend on the outcome learner.

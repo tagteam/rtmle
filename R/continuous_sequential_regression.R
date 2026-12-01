@@ -92,7 +92,7 @@ continuous_sequential_regression <- function(nuisance, th, a, learner, estimator
         formula <- continuous_nuisance_formula("rtmle_pseudo_outcome", covariates)
         fit_q <- function(cutoff, train_rows, prediction_data, save_fit, outcome_learner) {
             observed_by_cutoff <- event_time <= cutoff
-            if (is_ipcw_glm_learner(outcome_learner)) {
+            if (is_weighted_ipcw_learner(outcome_learner)) {
                 # Before the cutoff, only observed non-dropout events contribute.
                 # Beyond it the pseudo-outcome is zero and observed at the cutoff.
                 at_cutoff <- observed_by_cutoff[train_rows]
