@@ -99,7 +99,7 @@ test_that("outcome learner warnings remain available as diagnostics", {
         list(predicted_values = rep(0.2, nrow(intervened_data)))
     }
     x <- run_rtmle(continuous_analysis(), learner = learner,
-                   propensity_learner = "glm", estimator = "one-step")
+                   propensity_learner = "glm", estimator = "one-step", minority_threshold = 0)
     expect_true(any(grepl("Outcome fit did not converge", x$diagnostics$learner_warnings$warning)))
 })
 

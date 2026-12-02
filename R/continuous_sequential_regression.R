@@ -4,7 +4,8 @@ continuous_sequential_regression <- function(nuisance, th, a, learner, estimator
                                               intervene_all, intervention_hook,
                                               save_fitted_objects, regime = NULL,
                                               model_options = NULL, q_grid = NULL,
-                                             grid_learner = learner) {
+                                             grid_learner = learner,
+                                             minority_threshold = 8) {
     prepared <- nuisance$prepared_data_object
     last_event <- prepared$info$last_event[match(th, prepared$info$time_horizon)]
     data <- data.table::copy(nuisance$data)
@@ -91,11 +92,13 @@ continuous_sequential_regression <- function(nuisance, th, a, learner, estimator
                                           outcome_name = paste0(outcome_name, "_", k))
         formula <- continuous_nuisance_formula("rtmle_pseudo_outcome", covariates)
         fit_q <- function(cutoff, train_rows, prediction_data, save_fit, outcome_learner) {
-            observed_by_cutoff <- event_time <= cutoff
-            if (is_weighted_ipcw_learner(outcome_learner)) {
+            at_cutoff <- event_time[train_rows] <= cutoff
+            unweighted_pseudo_outcome <- unweighted[train_rows] * at_cutoff
+            use_mean <- minority_threshold > 0 && sum(unweighted_pseudo_outcome != 0) < minority_threshold
+            separate_weights <- is_weighted_ipcw_learner(outcome_learner)
+            if (separate_weights) {
                 # Before the cutoff, only observed non-dropout events contribute.
                 # Beyond it the pseudo-outcome is zero and observed at the cutoff.
-                at_cutoff <- observed_by_cutoff[train_rows]
                 survival <- G[train_rows]
                 later <- which(!at_cutoff)
                 if (length(later)) {
@@ -103,8 +106,18 @@ continuous_sequential_regression <- function(nuisance, th, a, learner, estimator
                         nuisance, k, k == last_event, rows[train_rows[later]], cutoff)
                 }
                 ipcw <- as.numeric(!at_cutoff | event[train_rows] != "C") / survival
-                fit_data <- training[train_rows]
-                data.table::set(fit_data, j = "rtmle_pseudo_outcome", value = unweighted[train_rows] * at_cutoff)
+                fit_response <- unweighted_pseudo_outcome
+            } else {
+                fit_response <- response[train_rows] * at_cutoff
+            }
+            if (use_mean && (!separate_weights || any(ipcw > 0))) {
+                mean_q <- mean(fit_response)
+                if (!is.finite(mean_q)) stop("Cannot compute a finite mean pseudo-outcome.")
+                return(constant_outcome_fit(min(1, mean_q), nrow(prediction_data)))
+            }
+            fit_data <- training[train_rows]
+            data.table::set(fit_data, j = "rtmle_pseudo_outcome", value = fit_response)
+            if (separate_weights) {
                 fit_covariates <- continuous_varying_covariates(fit_data, covariates)
                 weighted_formula <- continuous_nuisance_formula("rtmle_pseudo_outcome", fit_covariates)
                 warnings <- character()
@@ -120,9 +133,8 @@ continuous_sequential_regression <- function(nuisance, th, a, learner, estimator
                         learner = outcome_learner$name, warning = warnings))
                 }
             } else {
-                data.table::set(training, j = "rtmle_pseudo_outcome", value = response * observed_by_cutoff)
                 fit <- fitter(intervention_node = k, learner = outcome_learner, formula = formula,
-                              data = training[train_rows], intervened_data = prediction_data,
+                              data = fit_data, intervened_data = prediction_data,
                               id_variable = "id", minority_threshold = 0, seed = seed,
                               save_fitted_objects = save_fit)
             }

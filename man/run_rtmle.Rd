@@ -112,6 +112,8 @@ and IPCW as observation weights. The default link is logit. For another
 link, use a specification such as
 \code{list(name = "ipcw_probit", fun = "ipcw_glm", link = "probit")}.
 Specify \code{ipcw_glm} as a single outcome or grid learner.
+Set \code{minority_threshold = 0} in \code{rtmle_init()} or in this function
+to disable the continuous-time mean fallback for sparse pseudo-outcomes.
 
 Continuous-time options passed through \code{...} are:
 \itemize{

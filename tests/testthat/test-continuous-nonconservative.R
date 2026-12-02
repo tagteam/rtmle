@@ -17,7 +17,7 @@ test_that("the non-conservative update adds each subject's censoring contributio
                   censoring_learner = list(name = "cox", fun = "learn_coxph",
                                            marginal_censoring_formula = ~ 1),
                   conservative = conservative, integration_grid_size = grid,
-                  time_horizon = time_horizon, refit = FALSE)
+                  time_horizon = time_horizon, refit = FALSE, minority_threshold = 0)
     }
     initial <- fit(x, TRUE, 1:2)
     updated <- fit(initial, FALSE, 2)

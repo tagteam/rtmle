@@ -51,15 +51,7 @@ fitter <- function(intervention_node,
                 diagnostics$constant_outcome_variables <- rbind(diagnostics$constant_outcome_variables,diag_row)
             }
         }
-        mean_Y <- mean(outcome_variable)
-        predicted_values <- rep(mean_Y,NROW(intervened_data))
-        intercept <- log(mean_Y/(1-mean_Y))
-        fit <- matrix(intercept,ncol = 1,nrow = 1,dimnames = list("(Intercept)","Estimate"))
-        class(fit) <- c("constant_probability","list")
-        predicted_values <- list(predicted_values = predicted_values,
-                                 diagnostics = diagnostics,
-                                 fit = fit,
-                                 fit_summary = mean_Y)
+        predicted_values <- constant_outcome_fit(mean(outcome_variable), NROW(intervened_data), diagnostics)
     }else{
         # remove all currently constant predictor variables
         # from the formula
@@ -87,8 +79,6 @@ fitter <- function(intervention_node,
             number_rhs_variables <- length(attr(stats::terms(stats::formula(ff)),"term.labels",exact = TRUE))
         }
         if (number_rhs_variables == 0){
-            mean_Y <- mean(outcome_variable)
-            predicted_values <- rep(mean_Y,NROW(intervened_data))
             if (!missing(diagnostics)){
                 diag_row <- data.table(
                     Function ='rtmle::fitter', 
@@ -101,13 +91,7 @@ fitter <- function(intervention_node,
                     diagnostics$empty_rhs <- rbind(diagnostics$empty_rhs,diag_row)
                 }
             }
-            intercept <- log(mean_Y/(1-mean_Y))
-            fit <- matrix(intercept,ncol = 1,nrow = 1,dimnames = list("(Intercept)","Estimate"))
-            class(fit) <- c("constant_probability","list")
-            predicted_values <- list(predicted_values = predicted_values,
-                                     diagnostics = diagnostics,
-                                     fit = fit,
-                                     fit_summary = mean_Y)
+            predicted_values <- constant_outcome_fit(mean(outcome_variable), NROW(intervened_data), diagnostics)
         } else {
             ## avoid fitting the same censoring model multiple times (for multiple regimes)
             ## but still need to predict intervened data
@@ -177,6 +161,14 @@ fitter <- function(intervention_node,
         }
     }
     predicted_values
+}
+
+constant_outcome_fit <- function(mean_Y, n, diagnostics = NULL) {
+    intercept <- log(mean_Y / (1 - mean_Y))
+    fit <- matrix(intercept, ncol = 1, nrow = 1, dimnames = list("(Intercept)", "Estimate"))
+    class(fit) <- c("constant_probability", "list")
+    list(predicted_values = rep(mean_Y, n), diagnostics = diagnostics,
+         fit = fit, fit_summary = mean_Y)
 }
 
 ######################################################################

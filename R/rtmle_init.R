@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 19 2024 (07:23) 
 ## Version: 
-## Last-Updated: Nov  5 2026 (11:59) 
+## Last-Updated: Dec  2 2026 (14:40) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 60
+##     Update #: 63
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -50,7 +50,8 @@
 ##'   decide whether fitting nuisance-parameter regression models is feasible.
 ##'   If the number of subjects in the minority group is less than or equal to
 ##'   this threshold, regression modeling is skipped and the predicted value is
-##'   the mean outcome.
+##'   the mean outcome. In continuous-time, this argument is also
+##'   used to assess whether mean prediction is used for sequential regressions.
 ##' @param weight_truncation Two values defining the minimum and maximum
 ##'   inverse-probability weights.
 ##' @param prediction_range Two values used to constrain predicted outcome

@@ -29,7 +29,7 @@ test_that("IPCW GLMs use censoring weights at the horizon and at the grid cutoff
     )) {
         conservative <- run_rtmle(x, learner = "ipcw_glm", estimator = "one-step",
                                   censoring_learner = censoring, time_horizon = 1:2,
-                                  save_fitted_objects = TRUE)
+                                  save_fitted_objects = TRUE, minority_threshold = 0)
         expect_equal(conservative$estimate$Main_analysis$ICE_IPCW, q)
         expect_identical(conservative$continuous_nuisance_specification$propensity$fun, "learn_glm")
         glm <- conservative$sequential_outcome_regression$risk$Always_A$time_horizon_1$event_1$fit

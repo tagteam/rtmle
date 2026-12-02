@@ -14,7 +14,14 @@ run_rtmle_continuous <- function(x, targets = NULL, learner = NULL,
                                  exclude_latest_covariate = NULL,
                                  event_learner = "learn_coxph",
                                  grid_learner = learner,
-                                 integration_grid_size = 100L, ...) {
+                                 integration_grid_size = 100L,
+                                 minority_threshold = x$tuning_parameters$minority_threshold, ...) {
+    if (is.null(minority_threshold)) minority_threshold <- 8
+    if (!is.numeric(minority_threshold) || length(minority_threshold) != 1L ||
+        !is.finite(minority_threshold) || minority_threshold < 0 ||
+        minority_threshold != floor(minority_threshold))
+        stop("minority_threshold must be a nonnegative integer.")
+    x$tuning_parameters$minority_threshold <- minority_threshold
     if (!is.logical(conservative) || length(conservative) != 1L || is.na(conservative))
         stop("conservative must be TRUE or FALSE.")
     if (!is.character(estimator) || length(estimator) != 1L ||
@@ -84,6 +91,7 @@ run_rtmle_continuous <- function(x, targets = NULL, learner = NULL,
     # nuisance fits reusable. Changing their specification invalidates both.
     analysis_specification <- list(nuisance = specification, learner = parsed,
                                     estimator = estimator,
+                                    minority_threshold = minority_threshold,
                                     stratify = stratify_sequential_regression,
                                     intervene_all = intervene_all_sequential_regression,
                                     intervention_hook = intervention_hook)
@@ -142,7 +150,7 @@ run_rtmle_continuous <- function(x, targets = NULL, learner = NULL,
                 stratify_sequential_regression, intervene_all_sequential_regression,
                 intervention_hook, save_fitted_objects, regime,
                 model_options = model_options, q_grid = grid,
-                grid_learner = parsed_grid)
+                grid_learner = parsed_grid, minority_threshold = minority_threshold)
             if (!is.null(grid)) {
                 phi_c <- withr::with_preserve_seed(
                     continuous_censoring_correction(nuisance, th, grid, fitted$q_grid, fitted$weights))

@@ -29,6 +29,33 @@ test_that("grid regressions truncate the next event and retain its continuation 
     expect_equal(q1[, 5], c(0.5, 0.5, 0, 0))
 })
 
+test_that("the grid threshold counts fractional continuation pseudo-outcomes", {
+    treatment <- rep(0:1, each = 3)
+    d <- list(
+        baseline_data = data.frame(id = 1:6, A_0 = treatment),
+        timevarying_data = data.frame(
+            id = c(1:6, 4, 5), time = c(2, 2, 2, 0.4, 0.7, 2, 1.7, 2),
+            event = c("tauend", "tauend", "tauend", "L", "L", "tauend", "Y", "tauend"),
+            A = c(treatment, 1, 1)
+        )
+    )
+    prepared <- prepare_continuous_data(d, 2, "A", "A_0", min_events = 0)
+    nuisance <- continuous_propensity(prepared, learner = NULL)
+    grid_learner <- function(character_formula, data, intervened_data, ...) {
+        expect_equal(sort(data$rtmle_outcome), c(rep(0, 4), 0.5, 0.5))
+        list(predicted_values = rep(0.7, nrow(intervened_data)))
+    }
+    result <- continuous_sequential_regression(
+        nuisance, th = 2, a = 1, learner = continuous_nuisance_learner("learn_oipcw"),
+        estimator = "sequential_regression", lag = NULL, seed = NULL, prediction_range = NULL,
+        stratify = FALSE, intervene_all = FALSE, intervention_hook = NULL,
+        save_fitted_objects = FALSE, q_grid = c(0, 0.5, 1, 2),
+        grid_learner = continuous_nuisance_learner(grid_learner), minority_threshold = 2
+    )
+    expect_equal(result$q_grid[[1]][, 2L], rep(0.5 / 6, 6))
+    expect_equal(result$q_grid[[1]][, 3L], rep(0.7, 6))
+})
+
 test_that("auxiliary grid fits preserve the horizon fits of a stochastic learner", {
     d <- continuous_example()
     events <- d$timevarying_data
@@ -47,7 +74,7 @@ test_that("auxiliary grid fits preserve the horizon fits of a stochastic learner
             estimator = "one-step", lag = NULL, seed = NULL, prediction_range = c(0.0001, 0.9999),
             stratify = FALSE, intervene_all = FALSE,
             intervention_hook = NULL, save_fitted_objects = FALSE, q_grid = grid,
-            grid_learner = continuous_nuisance_learner(grid_learner)
+            grid_learner = continuous_nuisance_learner(grid_learner), minority_threshold = 0
         )
         list(estimate = result$estimate, ice_ipcw = result$ice_ipcw, ic = result$ic,
              next_draw = stats::runif(1))
