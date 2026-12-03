@@ -38,10 +38,7 @@ A list containing \code{predicted_values}, \code{fit}, and
 }
 \description{
 Fits a Weibull accelerated-failure-time model using
-\code{survival::survreg}. Predictions are conditional survival probabilities
-from \code{time_ref} through \code{time_variable}. The Weibull distribution
-is continuous, so the left and right limits coincide. A model without any
-observed censoring events predicts one. Stratified scale parameters are not
+\code{survival::survreg}. Stratified scale parameters are not
 supported.
 }
 \seealso{
