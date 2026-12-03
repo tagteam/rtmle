@@ -55,15 +55,13 @@ minimum potential follow-up time is longer than the maximum value of
 level that indicates censored observations. Must be an element of
 \code{censored_levels}.}
 
-\item{minority_threshold}{Integer threshold for replacing a regression with
-a constant mean prediction. In discrete time, this applies to binary
-outcomes when the minority group has fewer subjects than the threshold.
-In continuous time, this applies to each outcome or grid regression when
-its training sample has fewer nonzero pseudo-outcomes than the threshold.
-The count is taken before inverse probability of censoring weighting.
-The fallback is the mean of the regression response, using the observation
-weights for IPCW learners that take weights separately. Set to \code{0}
-to reproduce the previous continuous-time behavior.}
+\item{minority_threshold}{For binary outcomes, an integer threshold used to
+decide whether fitting nuisance-parameter regression models is feasible.
+If the number of subjects in the minority group is less than or equal to
+this threshold, regression modeling is skipped and the predicted value is
+the mean outcome. In continuous time, this argument is also
+used to assess whether mean prediction is used for sequential regressions
+if the number of subjects with pseudo-outcomes different from zero is less than or equal to this threshold.}
 
 \item{weight_truncation}{Two values defining the minimum and maximum
 inverse-probability weights.}

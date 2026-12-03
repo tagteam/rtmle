@@ -76,8 +76,7 @@ time-varying names refer to the latest pre-decision value. At a discrete-time
 node \code{k}, \code{bleeding} resolves to \code{bleeding_{k-1}}
 (or \code{bleeding_0} at baseline). At a continuous-time treatment event,
 it resolves to \code{bleeding_k}, including measurements made at the
-treatment event. The current treatment assignment is not pre-decision.
-The argument defines fitting strata and does not add model predictors.
+treatment event. The argument defines fitting strata and does not add model predictors.
 Multiple variables define strata by their combinations.}
 
 \item{intervene_function_args}{Named list of additional arguments passed to
@@ -111,9 +110,10 @@ For a dynamic rule, \code{rtmle} constructs a binary adherence response
   when a dynamic rule such as \code{\link{treat_unless}} has fixed
   parameters.
 
-  In continuous time, supply a single binary nominal value for treatment
-  \code{A} and optionally an intervention function. The function is
-  evaluated at baseline and at observed treatment opportunities; its
+  In continuous time, constructs a binary adherence response of treatment A.
+  If you supply a data frame, it must correspond a single baseline row.
+  Here, an intervention function is a function that is
+  evaluated at baseline and at observed treatment opportunities. Its
   \code{time_node} is the event index, not calendar time. It receives the
   history through that event and an intervention table containing the
   nominal value at each index up to that event. It must return a binary

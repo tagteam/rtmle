@@ -1,9 +1,17 @@
 #' Learner for sequential regressions for continuous-time analyses
 #'
-#' Fits a quasi-binomial GLM to the unweighted pseudo-outcome in \eqn{[0,1]},
-#' with inverse censoring probabilities supplied as observation weights.
-#' The method is strongly inspired by Blanche et al. (2023), i.e.,
-#' https://link.springer.com/article/10.1007/s10985-022-09564-6.
+#' Fits a GLM to the unweighted pseudo-outcome in \eqn{[0,1]},
+#' with inverse probability of censoring weights incorporated as observation weights.
+#' This corresponds to using \code{stats::glm()} with \code{family = stats::quasibinomial(link = link)}
+#' and \code{weights = weights}.
+#' The method is inspired by Blanche, Holt, and Scheike (2023).
+#'
+#' @references
+#' Blanche, P. F., Holt, A., and Scheike, T. (2023).
+#' On logistic regression with right censored data, with or without competing
+#' risks, and its use for estimating treatment effects.
+#' \emph{Lifetime Data Analysis}, 29(2), 441--482.
+#' \doi{10.1007/s10985-022-09564-6}
 #'
 #' @param character_formula Regression formula as a character string.
 #' @param data Data used for learning.

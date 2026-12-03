@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 25 2024 (11:24)
 ## Version:
-## Last-Updated: okt  6 2026 (12:11)
-##           By: Thomas Alexander Gerds
-##     Update #: 84
+## Last-Updated: Dec  3 2026 (10:43) 
+##           By: Johan Sebastian Ohlendorff
+##     Update #: 86
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -42,8 +42,8 @@
 #'   For continuous-time analyses, use the time column configured in
 #'   \code{\link{rtmle_init}} or \code{date}. Supply numeric durations
 #'   since baseline and at most one row per subject in each outcome, censoring,
-#'   or competing-event table. See \code{\link{add_continuous_data}} for
-#'   continuous-time input and event definitions.
+#'   or competing-event table. While this function can be used,
+#'   \code{\link{add_continuous_data}} is preferred for continuous-time analyses.
 #' @param ... Named data-frame arguments for treatment or time-varying
 #'   covariates. This is an alternative to passing those data frames through
 #'   \code{timevar_data}.

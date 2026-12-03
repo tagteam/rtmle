@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 19 2024 (10:07)
 ## Version:
-## Last-Updated: Nov 27 2026 (11:53) 
+## Last-Updated: Dec  3 2026 (10:48) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 276
+##     Update #: 278
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -27,7 +27,8 @@
 ##' @param x An object initialized with \code{\link{rtmle_init}} containing
 ##'   wide-format data, usually added with \code{\link{add_wide_data}} or
 ##'   created from long-format data with \code{\link{discretize_data}}.
-##' @param ... Continuous-time preparation options: \code{min_events}
+##'   In continuous time, use \code{\link{add_continuous_data}} to add the data.
+##' @param ... Additional continuous-time options: \code{min_events}
 ##'   (default 40), and \code{last_non_terminal_event} control event-history pooling. Not used for discrete-time preparation.
 ##' @return The object augmented with a new element called
 ##'   \code{prepared_data}.

@@ -57,8 +57,8 @@ For discrete-time analyses, name the time column \code{date}.
   For continuous-time analyses, use the time column configured in
   \code{\link{rtmle_init}} or \code{date}. Supply numeric durations
   since baseline and at most one row per subject in each outcome, censoring,
-  or competing-event table. See \code{\link{add_continuous_data}} for
-  continuous-time input and event definitions.
+  or competing-event table. While this function can be used,
+  \code{\link{add_continuous_data}} is preferred for continuous-time analyses.
 }
 \examples{
 data(simulated_cohort)

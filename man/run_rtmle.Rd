@@ -45,8 +45,8 @@ fit nuisance-parameter models. Must be one of:
 
 \item{estimator}{Character specifying the estimator. Discrete-time analyses
 support \code{"tmle"} and \code{"g-formula"}. Continuous-time analyses
-support \code{"tmle"}, \code{"one-step"} for debiased ICE-IPCW, and
-\code{"sequential_regression"} for the ICE-IPCW plug-in estimate.}
+support \code{"tmle"}, \code{"one-step"} for one-step ICE-IPCW, and
+\code{"sequential_regression"} for the ICE-IPCW estimate.}
 
 \item{time_horizon}{The time horizon at which to calculate
 risks. If this is a vector, the analysis is performed for
@@ -94,8 +94,8 @@ If the learner specification differs from the learner used for a
 
 For continuous-time analyses, initialize with
 \code{rtmle_init(continuous_time = TRUE)} and supply event histories with
-\code{add_continuous_data}, using the separate tables accepted by
-\code{add_long_data}. Add baseline predictors with \code{add_baseline_data}.
+\code{add_continuous_data} which uses the tables accepted by
+\code{add_long_data}. Add baseline variables with \code{add_baseline_data}.
 Continue with \code{prepare_rtmle_data},
 \code{regime}, \code{target}, \code{model_formula}, and this function.
 Entries in \code{time_grid} are expressed in the original time units;
@@ -104,7 +104,7 @@ Static and dynamic interventions on binary treatment \code{A} are
 supported at baseline and at each treatment opportunity. The default is
 \code{conservative = TRUE}. With \code{estimator = "one-step"},
 \code{conservative = FALSE} adds an experimental censoring-martingale
-correction to the estimate and to each participant's influence function.
+correction and uses the full efficient influence function.
 The default outcome learner is \code{learn_oipcw}, which fits IPCW
 pseudo-outcomes that may exceed one. Use \code{learner = "ipcw_glm"} for
 a quasi-binomial GLM with the unweighted pseudo-outcome as the response
@@ -112,47 +112,37 @@ and IPCW as observation weights. The default link is logit. For another
 link, use a specification such as
 \code{list(name = "ipcw_probit", fun = "ipcw_glm", link = "probit")}.
 Specify \code{ipcw_glm} as a single outcome or grid learner.
-Set \code{minority_threshold = 0} in \code{rtmle_init()} or in this function
-to disable the continuous-time mean fallback for sparse pseudo-outcomes.
 
 Continuous-time options passed through \code{...} are:
 \itemize{
-  \item \code{propensity_learner}: a learner specification for treatment in
-    \code{"tmle"} and \code{"one-step"} analyses. It defaults to the supplied
+  \item \code{propensity_learner}: a learner specification for treatment.
+    It defaults to the supplied
     \code{learner}, or \code{"learn_glm"} if \code{learner} is omitted or set
     to \code{ipcw_glm}.
   \item \code{censoring_learner}: a single survival learner specification,
-    defaulting to \code{"learn_coxph"}. Include \code{marginal_censoring}
-    in the learner list to choose a model depending only on baseline covariates (\code{TRUE}, the
-    default) or event-history models (\code{FALSE}). For a marginal model,
-    \code{marginal_censoring_formula} provide a
-    one-sided formula; Cox models may use \code{strata()}. Both model types
+    defaulting to \code{"learn_coxph"}. Include \code{marginal_censoring=TRUE}
+    in the learner list to choose a model depending only on baseline covariates. For a marginal model,
+    \code{marginal_censoring_formula} specifies a
+    one-sided formula. Both model types
     support \code{"learn_coxph"}, \code{"learn_weibull"}, and custom learners.
-    Marginal custom learners must accept \code{reuse_fit}, \code{time_variable},
-    and \code{time_ref}, returning interval survival in \code{predicted_values}.
-    Alternatively, \code{time_varying = TRUE} allows for a time-varying Cox
+    Marginal learners must have as arguments \code{reuse_fit}, \code{time_variable},
+    and \code{time_ref}, returning interval survival in \code{predicted_values}
+    to use for the IPCW weights. In the procedure, \code{time_ref}
+    denotes a reference time column, which unlike normal IPCW weights is not time zero.
+    Alternatively, set \code{time_varying = TRUE} for a time-varying Cox
     model. Use \code{learn_coxph}, \code{learn_aalen}, or
-    \code{learn_cox_aalen}, and optionally a one-sided
+    \code{learn_cox_aalen}, which accept a one-sided
     \code{censoring_formula}, for example \code{~ A + L + age} for Cox/Aalen
     or \code{~ L + prop(A) + prop(age)} for Cox-Aalen. The default uses current
-    treatment/covariates and fixed baseline predictors. Initial \code{*_0}
-    values can be requested explicitly. This mode cannot be combined with
-    \code{marginal_censoring = TRUE}. 
-    The workflow constructs its interval data from \code{add_continuous_data}.
-    The Aalen learners require the optional \code{timereg} package.
+    treatment/covariates and fixed baseline predictors. 
+    The Aalen learners require the \code{timereg} package.
     See the continuous-time vignette for examples.
-  \item \code{event_learner}: survival learner for the time to the next
-    full-data event in the non-conservative analysis. The default is
-    \code{"learn_coxph"}. Each event index uses elapsed time and the
-    history through the preceding event. Treatment and covariate updates,
-    outcomes and competing events count as failures. Dropout and the
-    administrative end of follow-up right-censor the event time.
-    The baseline-only option is unavailable for this model. Custom survival
-    learners used for the correction must predict from a saved fit at
-    arbitrary endpoints and honor \code{left_limit} at hazard jumps.
-  \item \code{grid_learner}: outcome learner for interior grid times.
-    Defaults to the outcome learner used at the analysis horizon. With
-    \code{ipcw_glm}, each grid regression uses weights for its own cutoff.
+  \item \code{event_learner}: survival learner to learn the survival
+    function for the time to the next event (in the complete data). The default is
+    \code{"learn_coxph"}. 
+  \item \code{grid_learner}: sequential regression learner for grid times
+    for the non-conservative option. 
+    Defaults to the outcome learner used at the analysis horizon. 
   \item \code{integration_grid_size}: number of equal subintervals from
     zero to each requested horizon for the non-conservative correction
     (default 100, minimum 2). Uses additional pseudo-outcome at
@@ -162,7 +152,8 @@ Continuous-time options passed through \code{...} are:
     included.
   \item \code{gbound}: an optional lower bound in \eqn{(0,1]} for each
     treatment probability under the regime.
-  \item \code{stratify_sequential_regression}: stratify on adherent histories
+  \item \code{stratify_sequential_regression}: fit sequential regression on adherent histories,
+    removing as predictors the previous treatment values.
     (default \code{FALSE}).
   \item \code{intervene_all_sequential_regression}: in the sequential regression steps
     whether to predict using only by changing the current treatment values
@@ -174,16 +165,6 @@ Continuous-time options passed through \code{...} are:
   \item \code{exclude_latest_covariate}: covariate names whose current values
     should be omitted from treatment models.
 }
-Changing continuous-time analysis settings clears previous estimates so
-stored influence curves and estimates refer to the same analysis.
-Subsetting/stratifying continuous-time analyses
-and ensemble learners for censoring are not supported. The continuous-time
-\code{"sequential_regression"} option uses outcome regressions with inverse
-probability of censoring weights when censoring is present.
-It reports the ICE-IPCW plug-in estimate.
-\code{summary} and risk plots use the usual rtmle methods. Outcome model
-summaries are stored in \code{x$sequential_outcome_regression}; treatment and
-censoring summaries are stored in \code{x$continuous_nuisance}.
 }
 \examples{
 tau <- 3

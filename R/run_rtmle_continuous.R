@@ -102,9 +102,8 @@ run_rtmle_continuous <- function(x, targets = NULL, learner = NULL,
     has_censoring <- any(prepared$info$is_censored)
     experimental <- continuous_experimental_features(analysis_specification, x$regimes[regimes], has_censoring)
     if (length(experimental)) {
-        message("The continuous-time RTMLE implementation is highly experimental for ",
-                paste(experimental, collapse = ", "),
-                ". These features lack a successful comparison with contICEIPCW.")
+        message("The continuous-time RTMLE implementation is experimental for the feature(s) ",
+                paste(experimental, collapse = ", "), ".")
     }
     if (!identical(analysis_specification, x$continuous_analysis_specification)) {
         x$estimate <- x$IC <- x$sequential_outcome_regression <- NULL

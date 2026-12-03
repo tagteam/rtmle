@@ -1,19 +1,23 @@
 #' Learner for sequential regressions for continuous-time analyses
 #'
 #' Fits the logistic estimating equation \eqn{X^T(Y - expit(X\beta))=0}.
-#' The non-negative response may exceed one, as happens with inverse censoring
-#' weighting. Predictions remain in \eqn{[0,1]}. An unsolved estimating equation
-#' raises an error rather than returning an unverified fit.
-#' The method is strongly inspired by Scheike, Zhang, and Gerds (2008),
-#' i.e., https://academic.oup.com/biomet/article-abstract/95/1/205/219426
+#' The non-negative response may exceed one, as happens with inverse probability of censoring
+#' weighting. Predictions lie in \eqn{[0,1]}.
+#' This corresponds to normal logistic regression \eqn{Y} may be a non-negative value rather than lie in \eqn{[0,1]}.
+#' The method is strongly inspired by Scheike, Zhang, and Gerds (2008).
 #'
+#' @references
+#' Scheike, T. H., Zhang, M.-J., and Gerds, T. A. (2008).
+#' Predicting cumulative incidence probability by direct binomial regression.
+#' \emph{Biometrika}, 95(1), 205--220.
+#' \doi{10.1093/biomet/asm096}
 #' @param character_formula Regression formula as a character string.
 #' @param data Data used for learning.
 #' @param intervened_data Data used for prediction.
 #' @param save_fitted_objects Whether to return the fitted model as \code{fit}.
 #' @param reuse_fit A previous learner result containing a saved \code{fit}.
 #' @param maxit Maximum number of Newton iterations.
-#' @param tol Tolerance for the estimating equation.
+#' @param tol Tolerance for whether the estimating equation is solved.
 #' @param ... Additional arguments, currently unused.
 #' @return A list containing \code{predicted_values}, \code{fit_summary}, and,
 #'   when requested, \code{fit}.

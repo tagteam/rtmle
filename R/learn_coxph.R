@@ -1,8 +1,6 @@
 #' Learn continuous-time censoring with a Cox model
 #'
-#' Uses the same learner arguments as \code{\link{learn_glm}}. Predictions are
-#' conditional survival probabilities over an interval, using the left limit of
-#' the cumulative hazard at its endpoint and the right limit at its start.
+#' Uses the same learner arguments as \code{\link{learn_glm}}. 
 #' The formula may include \code{strata()} for stratum-specific hazards.
 #' A \code{Surv(start, stop, status)} response fits a single model to
 #' covariates that are constant on each recorded interval.

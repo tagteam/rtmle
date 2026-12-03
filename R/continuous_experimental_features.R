@@ -25,7 +25,6 @@ continuous_experimental_features <- function(analysis, regimes, has_censoring) {
     nuisance <- analysis$nuisance
     propensity <- nuisance$propensity
     if (!is.null(propensity)) {
-        if (!is.null(nuisance$gbound)) features <- c(features, "propensity bounding (gbound)")
         if (any(lengths(lapply(regimes, `[[`, "adherence_model_strata")) > 0L))
             features <- c(features, "adherence model strata")
 
@@ -39,16 +38,12 @@ continuous_experimental_features <- function(analysis, regimes, has_censoring) {
 
     censoring <- nuisance$censoring
     if (has_censoring && !is.null(censoring)) {
-        if (censoring$time_varying) features <- c(features, "shared time-varying censoring models")
+        if (censoring$time_varying) features <- c(features, "pooled time-varying censoring models")
         if (!is_learner(censoring$learner, "learn_coxph", learn_coxph)) {
             features <- c(features, paste0("censoring learner '", censoring$learner$name, "'"))
         } else if (!is.null(censoring$formula) && grepl("\\bstrata[[:space:]]*\\(", censoring$formula)) {
             features <- c(features, "stratified marginal Cox censoring")
         }
     }
-
-    formula_options <- c("Markov", "exclude_variables", "inclusion_rules", "exclusion_rules")
-    if (any(lengths(nuisance$model_options[formula_options]) > 0L))
-        features <- c(features, "custom model_formula() rules")
     features
 }

@@ -28,7 +28,7 @@ learn_oipcw(
 
 \item{maxit}{Maximum number of Newton iterations.}
 
-\item{tol}{Tolerance for the estimating equation.}
+\item{tol}{Tolerance for whether the estimating equation is solved.}
 
 \item{...}{Additional arguments, currently unused.}
 }
@@ -38,11 +38,16 @@ A list containing \code{predicted_values}, \code{fit_summary}, and,
 }
 \description{
 Fits the logistic estimating equation \eqn{X^T(Y - expit(X\beta))=0}.
-The non-negative response may exceed one, as happens with inverse censoring
-weighting. Predictions remain in \eqn{[0,1]}. An unsolved estimating equation
-raises an error rather than returning an unverified fit.
-The method is strongly inspired by Scheike, Zhang, and Gerds (2008),
-i.e., https://academic.oup.com/biomet/article-abstract/95/1/205/219426
+The non-negative response may exceed one, as happens with inverse probability of censoring
+weighting. Predictions lie in \eqn{[0,1]}.
+This corresponds to normal logistic regression \eqn{Y} may be a non-negative value rather than lie in \eqn{[0,1]}.
+The method is strongly inspired by Scheike, Zhang, and Gerds (2008).
+}
+\references{
+Scheike, T. H., Zhang, M.-J., and Gerds, T. A. (2008).
+Predicting cumulative incidence probability by direct binomial regression.
+\emph{Biometrika}, 95(1), 205--220.
+\doi{10.1093/biomet/asm096}
 }
 \seealso{
 \code{\link{run_rtmle}}, \code{\link{learn_glm}}

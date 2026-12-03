@@ -26,8 +26,8 @@ Times are durations since baseline; only subjects with an outcome
 need a row. Durations need to be called \code{time}.}
 
 \item{censored_data}{A data frame with subject identifiers and censoring
-times, as numeric durations since baseline. An optional \code{event} column
-distinguishes censoring from the end of follow-up. Durations need to be called \code{time}.}
+times, as numeric durations since baseline. An additional \code{event} column can
+distinguish censoring from the end of follow-up. Durations need to be called \code{time}.}
 
 \item{competing_data}{A data frame with subject identifiers and competing
 event times, as durations since baseline. Only subjects with a
@@ -44,13 +44,16 @@ labels in \code{event_data}. See examples.}
 \item{covariate_events}{Covariate-measurement times: names of tables in
 \code{timevar_data} with one row per measurement time, a separate
 identifier/time data frame, or
-\code{NULL} for none. With \code{event_data}, use event labels or
-\code{NULL}. Treatment and measurement events may coincide.}
+\code{NULL} for none. With \code{event_data}, list the labels of separate
+measurement rows, or use \code{NULL} if there are none.
+When supplied separately for the same subject and time,
+the treatment and measurements are combined into one treatment event.}
 
 \item{event_data}{An optional wide event table with identifier and time
 columns named as configured in \code{rtmle_init}, an \code{event} column,
 an \code{A} column, and any time-varying covariate columns. Event labels
-identify treatment, covariate measurement and terminal events.}
+identify treatment, covariate measurement and terminal events. This
+is the internal data format used by \code{rtmle} throughout.}
 
 \item{time_covariates}{Names of covariate columns in \code{event_data},
 excluding \code{A}. With \code{NULL}, infer them from the other columns;
@@ -62,11 +65,9 @@ covariates. This is an alternative to passing those data frames through
 
 \item{carry_forward_treatment}{Logical. With \code{TRUE}, a treatment
 opportunity without a new value uses the subject's most recent
-treatment value. Omit the treatment update from the separate \code{A}
-table or use \code{NA} in the \code{A} column of \code{event_data}.
-Supply the initial state and record every treatment change. The default,
-\code{FALSE}, requires a value at each treatment opportunity. Omitting
-this argument on later calls retains the object's setting.}
+treatment value. Supply the initial state and record every treatment change. With
+\code{carry_forward_treatment = TRUE}, the separate \code{A} table can
+contain \code{start_date} and \code{end_date} instead of point times.}
 }
 \value{
 The rtmle object, ready for \code{prepare_rtmle_data}.
@@ -77,25 +78,16 @@ Add event-time data to a continuous-time rtmle analysis
 \details{
 Use numeric times since baseline. Add baseline data with
 \code{\link{add_baseline_data}}, then use \code{\link{prepare_rtmle_data}}
-to assemble the event histories.
+to prepare the event data.
 
-Treatment \code{A} takes binary values. With
-\code{carry_forward_treatment = TRUE}, the separate \code{A} table can
-contain \code{start_date} and \code{end_date} instead of point times.
-Intervals include their start and exclude their end. An optional binary
-\code{value} column identifies on-treatment intervals, with all intervals
-treated as on-treatment when the column is omitted. Treatment is 1 during
-any on-treatment interval and 0 outside those intervals. Include \code{"A"}
-in \code{treatment_events} to mark interval starts and the ends of
-uninterrupted on-treatment periods as opportunities.
+Treatment \code{A} assumes two valid values.
+The format can include treatment start/treatment stop data
+or time and value as columns in the data.
+Intervals include their start and exclude their end.
+A supplied baseline \code{A} or \code{A_0} provides the baseline assignment.
+Treatment can be provided in both the baseline data, \code{timevar_data} or \code{event_data}.
 
-A supplied baseline \code{A} or \code{A_0} sets the baseline assignment.
-With interval treatment, the exposure state at time zero initializes the
-follow-up history. With point treatment, the baseline assignment initializes
-that history. If baseline assignment is omitted, RTMLE initializes it from
-the treatment data at or before time zero, with 0 when there is no record.
-
-The time-varying covariate data is supplied either in \code{event_data}
+The time-varying covariates are specified either in \code{event_data}
 which has the data fully prepared or in \code{timevar_data}
 which prepares the data for the user.
 With \code{event_data}, specify both \code{treatment_events} and
@@ -103,17 +95,14 @@ With \code{event_data}, specify both \code{treatment_events} and
 events. Supply all selected covariates on rows marked as covariate events.
 At other events, missing covariates keep their previous values. Covariates
 measured at a treatment visit are treated as available before assignment.
-
-In separate tables for \code{event_data}, a covariate table without a \code{value} column
-represents a cumulative event count. Exposure intervals give the current
-binary state. Declare measurement times separately.
+In \code{event_data}, a table without a \code{value} column,
+but only a \code{time} column and \code{id} column
+represents a recurrent event.
 
 Use \code{"Y"}, \code{"D"}, \code{"C"}, and \code{"tauend"} for outcome,
 competing event, censoring, and administrative end of follow-up. The outcome,
 competing-event, and censoring names set in \code{rtmle_init()} also work.
-A terminal event must have a distinct time for that subject. If none is
-recorded, preparation adds \code{"tauend"} one time unit after the last
-time in the grid.
+A terminal event must have a distinct time for that subject.
 }
 \examples{
 x <- rtmle_init(c(0, 5), name_id = "id", name_time = "time",
