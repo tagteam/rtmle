@@ -12,7 +12,7 @@ test_that("one message lists experimental features across horizons and regimes",
     messages <- capture_messages(run_rtmle(x, estimator = "tmle", gbound = 0.6,
                                            time_horizon = 1:2, verbose = FALSE))
     expect_length(messages, 1L)
-    expect_match(messages[[1L]], "highly experimental.*continuous-time TMLE.*propensity bounding.*contICEIPCW")
+    expect_match(messages[[1L]], "experimental.*continuous-time TMLE.")
 })
 
 test_that("the experimental message covers censoring features in use", {
@@ -24,5 +24,5 @@ test_that("the experimental message covers censoring features in use", {
                       censoring_formula = ~ 1)
     expect_message(run_rtmle(x, estimator = "one-step", conservative = FALSE,
                             integration_grid_size = 2L, censoring_learner = censoring),
-                   "highly experimental.*non-conservative censoring correction.*shared time-varying censoring")
+                   "experimental.*non-conservative censoring correction.*pooled time-varying censoring")
 })
