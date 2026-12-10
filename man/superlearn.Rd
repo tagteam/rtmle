@@ -58,7 +58,7 @@ avoid overhead in the parsing of the formula.}
 been set according to the intervention regime.}
 
 \item{ensemble_method}{How to combine learners. Implemented methods are
-non-linear least squares (\code{"nnls"}), index-of-prediction-accuracy
+non-negative least squares (\code{"nnls"}), index-of-prediction-accuracy
 weighting (\code{"ipa"}), and \code{"discrete"}, which selects the learner
 with the lowest Brier score. If all models have zero weight, the average
 predicted value from the learning set is used.}
@@ -77,9 +77,10 @@ supplied, skip fitting and only predict in \code{intervened_data}.}
 }
 \value{
 A list whose first element, \code{predicted_values}, is the
-  prediction vector from the super learner. Element \code{fit} contains the
-  ensemble weights, and element \code{object} contains the fitted final
-  learners when available.
+  prediction vector from the super learner. Element \code{fit_summary}
+  contains the named ensemble weights. With
+  \code{save_fitted_objects = TRUE}, \code{fit} contains the fitted
+  learners with positive weights when available.
 }
 \description{
 Super learn nuisance-parameter models

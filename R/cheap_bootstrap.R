@@ -6,14 +6,17 @@
 ##' @title Cheap subsampling bootstrap
 #' @param x An object of class \code{"rtmle"} with estimates produced by
 #'   \code{\link{run_rtmle}}.
-#' @param time_horizon The time horizon at which to calculate bootstrap
-#'     confidence intervals. If this is a vector, the analysis is performed for
-#'     each element. Requested horizons must have fitted estimates.
-#' @param B Number of bootstrap samples.
+#' @param time_horizon Time-grid indices at which to calculate bootstrap
+#'     confidence intervals. Requested horizons must have fitted estimates.
+#'     If omitted, use the fitted horizons for the selected targets.
+#' @param B Number of new bootstrap samples.
 #' @param M Size of the bootstrap samples. The default is
-#'   \code{0.632 * NROW(x$prepared_data)}.
-#' @param seeds A vector of random seeds for controlling the
-#'     randomness while drawing the bootstrap samples.
+#'   \code{round(0.632 * NROW(x$prepared_data))}.
+#' @param seeds Supply a single seed to let the function generate a seed for
+#'     each bootstrap sample. If you supply a vector of seeds, give one per
+#'     sample. For example, if you add 10 samples to 20 existing ones with
+#'     \code{add = TRUE}, supply 30 seeds. The function uses the last 10 to
+#'     draw the new samples.
 #' @param alpha Significance level. Defaults to 0.05.
 #' @param add Logical. If \code{TRUE}, add new bootstrap results to existing
 #'   bootstrap results for the same estimates and resampling settings.

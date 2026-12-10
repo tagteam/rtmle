@@ -100,3 +100,27 @@ test_that("one wide table and separate named covariate tables give the same hist
     expect_equal(ref$followup$last_interval, c(1, 0, 1))
     expect_warning(prepare_rtmle_data(ref), "Overwriting existing prepared data")
 })
+
+test_that("one-interval wide data keep baseline treatment before a regime is registered", {
+    x <- rtmle_init(0:1, name_id = "id", name_outcome = "Y")
+    outcome <- data.frame(id = 1:4, Y_1 = c(0, 0, 1, 1))
+    treatment <- data.frame(id = 1:4, A_0 = c(0, 1, 0, 1))
+
+    wide <- add_wide_data(x, outcome_data = outcome, timevar_data = treatment)
+    single <- prepare_rtmle_data(wide)
+    listed <- add_wide_data(x, outcome_data = outcome, timevar_data = list(A = treatment))
+    listed <- prepare_rtmle_data(listed)
+    expect_named(single$prepared_data, c("id", "A_0", "Y_1"))
+    expect_identical(single$prepared_data, listed$prepared_data)
+
+    single <- regime(single, "treated", treatment_variables = "A", intervention = 1)
+    expect_equal(as.vector(single$regimes$treated$intervention_match), treatment$A_0)
+
+    combined <- add_baseline_data(x, data.frame(id = 1:4, age = 51:54))
+    combined <- add_wide_data(combined, outcome_data = outcome,
+                              timevar_data = transform(treatment, L_0 = 1:4))
+    combined <- prepare_rtmle_data(combined)
+    expect_identical(combined$prepared_data$A_0, treatment$A_0)
+    expect_identical(combined$prepared_data$L_0, 1:4)
+    expect_identical(combined$prepared_data$age, 51:54)
+})

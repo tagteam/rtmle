@@ -126,6 +126,14 @@ prepare_rtmle_data <- function(x,...){
             # a variable hba1c_level_1_1 (root: hba1c_level_1)
             name_time_covariates <- unique(unlist(lapply(grep("_[1-9]+$",names(x$data$timevar_data),value=TRUE),
                                                          function(x){gsub("_[0-9]+$", "", x)})))
+            # Time zero is the only treatment and covariate node on a one-interval grid.
+            if (max_time_horizon == 1L) {
+                columns <- setdiff(names(x$data$timevar_data), x$names$id)
+                baseline_columns <- columns[endsWith(columns, "_0")]
+                if (length(baseline_columns) > 0L) {
+                    name_time_covariates <- union(name_time_covariates, sub("_0$", "", baseline_columns))
+                }
+            }
             prepared_data <- prepared_data[x$data$timevar_data,on = x$names$id]
         }else{
             name_time_covariates <- names(x$data$timevar_data)

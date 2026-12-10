@@ -20,8 +20,7 @@ test_that("run_rtmle reports undefined target regimes", {
         x,
         name = "Always_A",
         treatment_variables = "A",
-        intervention = 1,
-        verbose = FALSE
+        intervention = 1
     )
     x <- target(
         x,
@@ -120,12 +119,10 @@ test_that("censoring models are reused across regimes",{
     x$names$name_time_covariates <- "A"
     x <- regime(x,name = "Always_A",
                   intervention = data.frame(time = x$intervention_nodes,
-                                            A = factor("1",levels = c("0","1"))),
-                  verbose = FALSE)
+                                            A = factor("1",levels = c("0","1"))))
     x <- regime(x,name = "Never_A",
                   intervention = data.frame(time = x$intervention_nodes,
-                                            A = factor("0",levels = c("0","1"))),
-                  verbose = FALSE)
+                                            A = factor("0",levels = c("0","1"))))
     x <- target(x,name = "Outcome_risk",estimator = "tmle",regimes = c("Always_A","Never_A"))
     x <- model_formula(x,verbose = FALSE)
     fit_calls <- 0

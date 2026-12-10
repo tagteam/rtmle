@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Sep 23 2024 (16:42) 
 ## Version: 
-## Last-Updated: Dec  2 2026 (11:33) 
+## Last-Updated: Dec 10 2026 (11:38) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 196
+##     Update #: 197
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -14,58 +14,59 @@
 #----------------------------------------------------------------------
 ## 
 ### Code:
-##' Learn nuisance-parameter models with picasso
+##' Fit a penalized regression with PICASSO
 ##'
-##' Learns nuisance-parameter models for TMLE and predicts probabilities in
-##' intervention-updated data using \code{\link[picasso]{picasso}}.
+##' Fit a model with a lasso, MCP, or SCAD penalty using
+##' \code{\link[picasso]{picasso}}. Supply this learner to
+##' \code{\link{run_rtmle}} or call it directly to predict from a data set.
 ##'
-##' @title Nuisance-parameter learner based on picasso
-##' @param character_formula Formula for the nuisance parameter, supplied as a
-##'   character string.
-##' @param data Data used for learning.
-##' @param intervened_data Data used for prediction after intervention variables
-##'   have been set according to a regime.
-##' @param selector Character value controlling how the penalty parameter
-##'   \code{lambda} is selected. If \code{"undersmooth"}, use the least
-##'   penalized value that still fits the model. The other options,
-##'   \code{"min"} and \code{"1se"}, are described in
+##' @param character_formula The model formula as a character string.
+##' @param data Data used to fit the model. Rows with missing model variables
+##'   are omitted.
+##' @param intervened_data Data for prediction, with the predictors set to
+##'   the desired values.
+##' @param selector Use \code{"undersmooth"} for the smallest penalty on the
+##'   fitted path. Use \code{"min"} for the minimally attained cross-validation loss or
+##'   \code{"1se"} for the largest penalty within one standard error of the
+##'   minimum. A single supplied \code{lambda} takes precedence.
+##' @param lambda One or more penalty values. Use \code{NULL} to let PICASSO
+##'   generate the path.
+##' @param gamma Concavity parameter for MCP and SCAD.
+##' @param family Model family passed to PICASSO. If omitted, the learner
+##'   uses \code{"binomial"} for responses with at most two observed values
+##'   and \code{"gaussian"} otherwise. Use a numeric 0/1 response for a
+##'   binomial fit.
+##' @param nfolds Number of folds when selecting the penalty by cross-validation.
+##' @param type.measure Cross-validation loss passed to
 ##'   \code{\link[picasso]{cv.picasso}}.
-##' @param lambda Penalty parameter passed to \code{\link[picasso]{picasso}} or
-##'   \code{\link[picasso]{cv.picasso}}.
-##' @param gamma Concavity parameter for MCP and SCAD penalties. See
-##'   \code{\link[picasso]{picasso}}.
-##' @param method Penalty type. Supported values are "l1" (lasso), "mcp", and "scad".
-##' See \code{\link[picasso]{picasso}} for details.
-##' @param family Passed to \code{\link[picasso]{picasso}} or
-##'   \code{\link[picasso]{cv.picasso}}.
-##' @param nfolds Number of folds for cross-validation. Default is 10.
-##' @param type.measure Loss function used for cross-validation. Default is
-##'   deviance.
-#' @param save_fitted_objects Logical. If \code{TRUE}, store the 
-#'   fitted object as element \code{fit}
-##' @param reuse_fit Optional fitted object returned by a previous call. If
-##'   supplied, skip fitting and only predict in \code{intervened_data}.
-##' @param ... Additional arguments passed to \code{\link[picasso]{picasso}}.
-##' @return A list whose first element, \code{predicted_values}, is a vector of
-##'   predicted probabilities. Element \code{fit} contains the selected
-##'   coefficients, and element \code{object} contains the fitted model.
-##' @seealso \code{\link{superlearn}}, \code{\link{learn_ranger}},
-##'   \code{\link{learn_glm}}, \code{\link{learn_xgboost}}
+##' @param method Penalty. Use \code{"l1"} for the lasso, \code{"mcp"} for
+##'   MCP, or \code{"scad"} for SCAD.
+##' @param save_fitted_objects If \code{TRUE}, return the fitted model in
+##'   \code{fit}.
+##' @param reuse_fit A result from a previous call with
+##'   \code{save_fitted_objects = TRUE}. Use the same penalty selection
+##'   settings to predict without refitting.
+##' @param ... Additional arguments passed to \code{\link[picasso]{picasso}}
+##'   or \code{\link[picasso]{cv.picasso}}.
+##' @return A list with \code{predicted_values} in the row order of
+##'   \code{intervened_data}, and \code{fit_summary} with the selected
+##'   penalty (\code{selected_lambda}) and coefficients (\code{selected_beta}).
+##'   Binomial predictions are probabilities and Gaussian predictions are
+##'   conditional means.
+##' @seealso \code{\link{learn_glmnet}}, \code{\link{run_rtmle}},
+##'   \code{\link{superlearn}}
 ##' @examples
-##' d <- data.table::data.table(Y = rep(c(0, 1), 10),
-##'                             A = rep(c(0, 1, 1, 0), 5),
-##'                             L = seq(-1, 1, length.out = 20))
-##' predicted <- learn_picasso("Y ~ A + L", data = d, intervened_data = d,
-##'                           lambda = 0.01)
-##' predicted2 <- learn_picasso("Y ~ A + L", data = d, intervened_data = d,
-##'                            method="mcp", lambda = 0.01, gamma = 3)
-##' predicted3 <- learn_picasso("Y ~ A + L", data = d, intervened_data = d,
-##'                            method="scad", lambda = 0.01, gamma = 3)
-##' set.seed(6)
-##' predicted4 <- learn_picasso("Y ~ A + L", data = d, intervened_data = d,
-##'                                          selector = "min",nlambda = 10)
-##' head(predicted$predicted_values)
-##' predicted$selected.lambda
+##' if (requireNamespace("picasso", quietly = TRUE)) {
+##'     d <- data.frame(Y = rep(c(0, 1), 10),
+##'                     A = rep(c(0, 1, 1, 0), 5),
+##'                     L = seq(-1, 1, length.out = 20))
+##'     under_treatment <- transform(d, A = 1)
+##'     fit <- learn_picasso("Y ~ A + L", data = d,
+##'                          intervened_data = under_treatment,
+##'                          family = "binomial", lambda = 0.01)
+##'     head(fit$predicted_values)
+##'     fit$fit_summary$selected_lambda
+##' }
 #' @export
 learn_picasso <- function(character_formula,
                          data,
@@ -80,7 +81,9 @@ learn_picasso <- function(character_formula,
                          save_fitted_objects = FALSE,
                          reuse_fit = NULL,
                          ...){
-    requireNamespace("picasso")
+    if (!requireNamespace("picasso", quietly = TRUE)) {
+        stop("Package 'picasso' is required for learn_picasso().", call. = FALSE)
+    }
     RHS <- stats::formula(stats::delete.response(stats::terms(stats::formula(character_formula))))
     if (length(reuse_fit) == 0){
         ## requireNamespace("riskRegression")

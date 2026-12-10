@@ -37,9 +37,10 @@
 ##' @param reuse_fit Optional fitted object returned by a previous call. If
 ##'   supplied, skip fitting and only predict in \code{intervened_data}.
 ##' @param ... Additional arguments for the learning phase. Not currently used.
-##' @return A list whose first element, \code{predicted_values}, is a vector of
-##'   predicted probabilities. Element \code{fit} contains a coefficient summary,
-##'   and element \code{object}, when available, contains the fitted model.
+##' @return A list with predicted probabilities in \code{predicted_values}
+##'   and coefficient summaries in \code{fit_summary}. For an intercept-only
+##'   fit, \code{fit_summary} is the observed mean. With
+##'   \code{save_fitted_objects = TRUE}, \code{fit} contains the fitted model.
 ##' @seealso \code{\link{superlearn}}, \code{\link{learn_ranger}},
 ##'   \code{\link{learn_glmnet}}, \code{\link{learn_xgboost}}
 ##' @examples
@@ -48,7 +49,7 @@
 ##'                             L = seq(-1, 1, length.out = 20))
 ##' predicted <- learn_glm("Y ~ A + L", data = d, intervened_data = d)
 ##' head(predicted$predicted_values)
-##' predicted$fit
+##' predicted$fit_summary
 ##' @export 
 ##' @author Thomas A. Gerds <tag@@biostat.ku.dk>
 learn_glm <- function(character_formula,

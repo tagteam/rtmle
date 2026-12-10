@@ -11,14 +11,13 @@
 ##' @param name Name of the regime.
 ##' @param intervention A vector or a data frame (tibble, data table) specifying
 ##'   factor columns with the treatment values dictated by the regime.
-##'   A data frame must contain a time column with values that match all or a
-##'   subset of \code{x$time_grid} and columns for all treatments that each contain factors
-##'   with two levels allowing \code{NA} to mean no intervention on this variable at that time node.  
+##'   A data frame must contain a time column (for example, \code{time_node})
+##'   with indices from \code{x$intervention_nodes} and one factor column per
+##'   treatment, named without its time suffix. Each factor must have two levels.
+##'   \code{NA} leaves the observed treatment unchanged at that node.
 ##'   The vector version is a shortcut to create the data.frame for regimes that are dictating
 ##'   the same value for all time nodes. It has 
 ##'   a single 0/1 value for each element of argument \code{treatment_variables}. 
-##' @param expand Logical. If \code{FALSE} and \code{intervention} contains a
-##'   time column, do not expand static interventions across time.
 ##' @param treatment_variables Names of the treatment variable(s) when
 ##'   \code{intervention} is supplied as a 0/1 vector.
 ##' @param intervene_function A function, or a character string naming one,
@@ -33,10 +32,20 @@
 ##'   parameterized functions such as \code{\link{treat_unless}}, for example
 ##'   \code{list(contra_indication = "bleeding", action = 0)}. The names
 ##'   \code{data}, \code{intervention_table}, and the time argument are reserved.
-##' @param multiple_treatment_factorization How propensity models for multiple
-##'   treatment variables assigned at the same node are factorized. One of
-##'   \code{"joint"}, \code{"sequential"}, or \code{"independent"}; the
-##'   default is \code{"joint"}.
+##' @param multiple_treatment_factorization How to estimate the probability
+##'   of following all assignments at a node. Suppose a regime assigns
+##'   \code{A = 1} and \code{B = 0}, with \code{A} listed first.
+##'   \itemize{
+##'     \item \code{"joint"} (default) fits one binary model for observing
+##'       \code{A = 1} and \code{B = 0} together, given the history before treatment.
+##'     \item \code{"sequential"} multiplies the probability of \code{A = 1}
+##'       given that history by the probability of \code{B = 0} given that
+##'       history and \code{A = 1} at the same node. The order comes from the
+##'       treatment columns in \code{intervention}, or from
+##'       \code{treatment_variables} for a vector intervention.
+##'     \item \code{"independent"} multiplies the probabilities of
+##'       \code{A = 1} and \code{B = 0}, each given the history before treatment.
+##'   }
 ##' @param adherence_model_strata Optional character vector of prepared-data
 ##'   variables defining subgroups in which separate adherence propensities are
 ##'   fitted. This argument is only for dynamic treatment rules. If it is
@@ -44,12 +53,11 @@
 ##'   time-varying names, such as \code{"bleeding"}, refer to the latest value
 ##'   known before the decision: \code{bleeding_{k-1}} at node \code{k}; at
 ##'   node 0, \code{bleeding_0} is treated as pre-first-decision information.
-##'   Unsuffixed time-varying names are lagged automatically: at node (k),
-##'   "bleeding" resolves to \code{bleeding_{k-1}}.
-##'   The argument only defines fitting strata and never adds predictors to the adherence-model
-##'   Multiple variables define strata by their combinations.
-##' @param verbose Logical. If \code{FALSE}, suppress all messages.
-##' @param ... Additional arguments are not used. The former
+##'   These variables define fitting strata, that is subsets where separate
+##'   models are fitted. Use \code{\link{model_formula}}
+##'   to change the model predictors. Multiple variables define strata by
+##'   their combinations.
+##' @param ... Leave empty. The former
 ##'   \code{dynamic_propensity_instructions} interface is no longer supported;
 ##'   use \code{adherence_model_strata} instead.
 ##' @return The modified object contains the treatment variables and
@@ -97,8 +105,7 @@
 ##'         contra_indication = "bleeding",
 ##'         action = 0
 ##'     ),
-##'     adherence_model_strata = "bleeding",
-##'     verbose = FALSE
+##'     adherence_model_strata = "bleeding"
 ##' )
 ##'
 ##' # Compare always treating with stopping after bleeding recorded
@@ -123,21 +130,18 @@
 ##' x <- regime(rtmle_object, name = "A_until_bleeding",
 ##'             treatment_variables = "A", intervention = 1,
 ##'             intervene_function = stop_after_bleeding,
-##'             intervene_function_args = list(event = "bleeding"),
-##'             verbose = FALSE)
+##'             intervene_function_args = list(event = "bleeding"))
 ##' x <- target(x, name = "Bleeding rule",
 ##'             regimes = c("Always_A", "A_until_bleeding"))
-##' x <- model_formula(x, verbose = FALSE)
+##' x <- model_formula(x)
 ##' x <- run_rtmle(x, targets = "Bleeding rule", time_horizon = 3)
 ##' summary(x, targets = "Bleeding rule")
 ##' @export
 protocol <- function(x,
                      name,
                      intervention,
-                     expand = TRUE,
                      treatment_variables,
                      intervene_function = NULL,
-                     verbose = TRUE,
                      multiple_treatment_factorization = "joint",
                      adherence_model_strata = NULL,
                      intervene_function_args = NULL,

@@ -6,7 +6,16 @@
 \alias{rtmle-package}
 \title{rtmle: Analysing Longitudinal Observational and Randomized Data with the Targeted Minimum Loss Estimator}
 \description{
-Flexible implementation of targeted minimum loss estimators. Some functions are optimized for large-scale register data. Some functions in this package were inspired by the 'ltmle' package developed by Joshua Schwab, Samuel Lendle, Maya Petersen, and Mark J. van der Laan, but rtmle provides an independent implementation with a different architecture and extensions to competing risks.
+Flexible implementation of targeted minimum loss estimators. Some functions are optimized for large-scale register data. Some functions in this package were inspired by the 'ltmle' package developed by Joshua Schwab, Samuel Lendle, Maya Petersen, and Mark J. van der Laan, but rtmle provides an independent implementation with a different architecture and extensions to competing risks. For longitudinal data, `rtmle` can estimate risks and contrasts between strategies using longitudinal targeted minimum loss-based estimation as described by van der Laan and Gruber (2012) \doi{10.1515/1557-4679.1370}.
+}
+\details{
+For a new analysis, start with \code{\link{rtmle_init}}.
+Use \code{\link{add_long_data}} and \code{\link{discretize_data}} for
+record data, or \code{\link{add_wide_data}} for data already on the discrete-time format.
+After \code{\link{prepare_rtmle_data}}, define regimes and targets with
+\code{\link{regime}} and \code{\link{target}}.
+Set the model formulas for nuisance parameter learners with \code{\link{model_formula}}, then run the
+analysis with \code{\link{run_rtmle}}.
 }
 \seealso{
 Useful links:

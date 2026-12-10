@@ -24,31 +24,24 @@ run_rtmle(
 \item{targets}{Selection of targets to analyze. If missing, all targets in
 \code{x$targets} are analyzed.}
 
-\item{learner}{A function, function name, or learner specification used to
-fit nuisance-parameter models. Must be one of:
+\item{learner}{Specification used to fit nuisance-parameter models:
 \itemize{
-  \item A single string giving the name of a learner function
-    (e.g., \code{"learn_glmnet"}) or the function itself.
-  \item A list consisting of the elements:
-    \itemize{
-      \item \code{folds}: a character string giving the name of the
-        learner function (e.g., \code{"learn_glmnet"}) or the function itself.
-      \item \code{learners}: a named list of learner specifications,
-        each of which can either be:
-        \itemize{
-          \item A single string.
-          \item A list containing \code{fun} and parameters to be
-            passed to the learner function.
-        }
-    }
-}}
+  \item A single learner name, such as \code{"learn_glmnet"}.
+  \item A list with \code{name}, \code{fun} (a function or its name), and
+    any additional arguments as named elements of the list for a single learner.
+  \item A super learner specification with \code{folds}, the number of
+    cross-validation folds, and \code{learners}, a list of candidate
+    learner specifications.
+}
+See \code{\link{parse_learners}} for examples.}
 
 \item{estimator}{Character specifying the estimator: either
 \code{"tmle"} or \code{"g-formula"}.}
 
-\item{time_horizon}{The time horizon at which to calculate
-risks. If this is a vector, the analysis is performed for
-each element.}
+\item{time_horizon}{The time-grid index at which to calculate risks.
+If this is a vector, the analysis is performed for each element.
+The default is the last index. With \code{time_grid = c(0, 30, 60)},
+use \code{time_horizon = 2} for risk by day 60.}
 
 \item{refit}{Logical. The default, \code{TRUE}, fits the propensity
 score and censoring models again. Set \code{FALSE} to reuse them from
@@ -58,16 +51,17 @@ regimes. The outcome regressions are fitted in each call.}
 
 \item{seed}{Seed used for cross-fitting.}
 
-\item{save_fitted_objects}{Logical. If \code{FALSE}, store the learner
-summary returned as element \code{fit}. If \code{TRUE}, store the full
-fitted object returned as element \code{object}. Changing this setting
-forces nuisance-parameter models to be refitted.}
+\item{save_fitted_objects}{Logical. Store the learner summaries returned
+in \code{fit_summary}. If \code{TRUE}, also store the fitted models
+returned in \code{fit}. Changing this setting forces nuisance-parameter
+models to be refitted.}
 
-\item{progressbar}{Logical. If \code{TRUE}, show progress of the loops that
-fit the nuisance-parameter models.}
+\item{progressbar}{Progress-bar style passed to
+\code{\link[utils]{txtProgressBar}} while fitting nuisance-parameter
+models. Use \code{0} to hide the bar.}
 
-\item{verbose}{Logical. If \code{FALSE} suppress all
-messages. \code{FALSE} is the default.}
+\item{verbose}{Logical. If \code{TRUE}, report the targets and regimes
+being fitted. The default is \code{FALSE}.}
 
 \item{...}{Further arguments can change tuning parameters. For example, use
 \code{weight_truncation = c(0.01, 0.99)} to apply weight truncation.}
@@ -86,6 +80,8 @@ If the learner specification differs from the learner used for a
   previous run on the same object, learner-dependent estimates, fitted
   objects, diagnostics, and derived intervention probabilities are cleared
   before the new analysis is run.
+  The \code{"g-formula"} option uses sequential outcome regressions and
+  skips the fitting of the treatment and censoring models and the targeting step.
 }
 \examples{
 tau <- 3

@@ -70,8 +70,10 @@ Treatment assignments are evaluated separately by intervention
   node. At node \code{k}, the contraindication history consists of the
   available columns \code{variable_j}, where \code{j} ranges from
   \code{max(0, k - lookback_window)} through \code{k}; the current node is
-  therefore included in the history window. Treatment values before the first
-  contraindication are left as specified by the static intervention. Calling
+  therefore included in the history window. Use this rule when the
+  current-node contraindication values are available at the treatment
+  decision. Treatment values before the first contraindication are left as
+  specified by the static intervention. Calling
   \code{treat_unless} with only \code{contra_indication}, \code{action}, and
   optionally \code{lookback_window} creates a configured intervention
   function, so it can be supplied directly to \code{\link{regime}} without

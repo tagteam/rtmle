@@ -108,8 +108,7 @@ test_that("model_formula diagnoses invalid regimes, histories and formula names"
         y <- regime(x, name = "AB", treatment_variables = c("A", "B"),
                     intervention = c(1, 0), multiple_treatment_factorization = method,
                     intervene_function = treat_unless(contra_indication = "bleeding",
-                                                     action = c(0, NA)),
-                    verbose = FALSE)
+                                                     action = c(0, NA)))
         expect_error(model_formula(y, verbose = FALSE),
                      "Could not identify the response in propensity formula")
     }

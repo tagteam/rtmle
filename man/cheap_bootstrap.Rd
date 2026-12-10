@@ -27,17 +27,20 @@ cheap_bootstrap(x, ...)
 
 \item{...}{Additional arguments passed to \code{run_rtmle}.}
 
-\item{time_horizon}{The time horizon at which to calculate bootstrap
-confidence intervals. If this is a vector, the analysis is performed for
-each element. Requested horizons must have fitted estimates.}
+\item{time_horizon}{Time-grid indices at which to calculate bootstrap
+confidence intervals. Requested horizons must have fitted estimates.
+If omitted, use the fitted horizons for the selected targets.}
 
-\item{B}{Number of bootstrap samples.}
+\item{B}{Number of new bootstrap samples.}
 
 \item{M}{Size of the bootstrap samples. The default is
-\code{0.632 * NROW(x$prepared_data)}.}
+\code{round(0.632 * NROW(x$prepared_data))}.}
 
-\item{seeds}{A vector of random seeds for controlling the
-randomness while drawing the bootstrap samples.}
+\item{seeds}{Supply a single seed to let the function generate a seed for
+each bootstrap sample. If you supply a vector of seeds, give one per
+sample. For example, if you add 10 samples to 20 existing ones with
+\code{add = TRUE}, supply 30 seeds. The function uses the last 10 to
+draw the new samples.}
 
 \item{alpha}{Significance level. Defaults to 0.05.}
 

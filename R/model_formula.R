@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jun 16 2025 (08:58) 
 ## Version: 
-## Last-Updated: Nov 26 2026 (11:36) 
+## Last-Updated: Dec 10 2026 (13:13) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 172
+##     Update #: 174
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -47,15 +47,19 @@
 ##' @param exclusion_rules Additional exclusion rules given as a
 ##'   named list. Names are variables occurring on the left-hand side of a
 ##'   formula, and elements are variables to exclude from the right-hand side.
-##'   E.g., \code{list("A_4"="age")} removes variable \code{"age"} from the propensity
+##'   E.g., \code{list("^A_4$" = "^age$")} removes variable \code{"age"} from the propensity
 ##'   score model for treatment variable \code{"A_4"}.
-##'   Regular expressions are interpreted by \code{grep} so that
-##'   \code{list("*"="age")} removes variable \code{"age"} from all formulas and
-##'   \code{list("dropout_*"="age")} removes variable \code{"age"} from all formulas
-##'   where the outcome is a censoring node (assuming \code{x$name$censoring="dropout"}).
+##'   Names and elements are regular expressions interpreted by \code{grep}.
+##'   \code{list(".*" = "^age$")} removes \code{"age"} from all formulas, and
+##'   \code{list("^dropout_" = "^age$")} removes it from all formulas for
+##'   censoring nodes when \code{name_censoring = "dropout"}.
 ##' @param inclusion_rules Additional inclusion rules given as a
-##'   named list. Names are variables occurring on the left-hand side of a
-##'   formula, and elements are variables to include on the right-hand side.
+##'   named list. Names are regular expressions matching variables on the
+##'   left-hand side of a formula, and elements are prepared-data column names to include
+##'   on the right-hand side of a formula. Inclusion rules are applied after exclusions.
+##'   For example, a rule for \code{"^Y_1$"} applies to the first outcome
+##'   regression. Its response is the observed outcome for horizon 1 and
+##'   a pseudo-outcome for later horizons.
 ##' @param verbose Logical. If \code{FALSE} suppress all messages. \code{TRUE} is the default.
 ##' @return The modified \code{rtmle} object.
 ##' @seealso \code{\link{prepare_rtmle_data}}, \code{\link{regime}},
@@ -89,17 +93,17 @@
 ##' x <- model_formula(x)
 ##' x$models
 ##' # remove age from all formulas
-##' x <- model_formula(x,exclusion_rules=list("*"="age"))
+##' x <- model_formula(x,exclusion_rules=list(".*" = "^age$"))
 ##' # remove age from the stroke_1 formula
-##' x <- model_formula(x,exclusion_rules=list("stroke_1"="age"))
+##' x <- model_formula(x,exclusion_rules=list("^stroke_1$" = "^age$"))
 ##' x$models
 ##' # remove age from all stroke formulas
-##' x <- model_formula(x,exclusion_rules=list("stroke_*"="age"))
+##' x <- model_formula(x,exclusion_rules=list("^stroke_" = "^age$"))
 ##' # remove age and changeSBP_0 from dropout_1 and dropout_2 formulas
-##' x <- model_formula(x,exclusion_rules=list("dropout_[1:2]"="age|changeSBP_0"))
+##' x <- model_formula(x,exclusion_rules=list("^dropout_[12]$" = c("^age$", "^changeSBP_0$")))
 ##' x$models
 ##' # remove all changeSBP_t variables from dropout_1 and dropout_2 formulas
-##' x <- model_formula(x,exclusion_rules=list("dropout_[1:2]"="changeSBP_*"))
+##' x <- model_formula(x,exclusion_rules=list("^dropout_[12]$" = "^changeSBP_"))
 ##' x$models
 ##' # Keep age in the first stroke model and omit it from the other models.
 ##' x <- model_formula(x, exclude_variables = "age",
