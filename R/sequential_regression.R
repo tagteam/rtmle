@@ -225,7 +225,12 @@ sequential_regression <- function(x,
     }
     target_parameter <- "Risk"
     # g-formula and tmle estimator
-    ic <- x$IC[[target_name]][[regime_name]][[label_time_horizon]] + x$prepared_data$rtmle_predicted_outcome - mean(x$prepared_data$rtmle_predicted_outcome)
+    ic <- if (estimator == "g-formula") {
+        rep(NA_real_, N)
+    } else {
+        x$IC[[target_name]][[regime_name]][[label_time_horizon]] +
+            x$prepared_data$rtmle_predicted_outcome - mean(x$prepared_data$rtmle_predicted_outcome)
+    }
     SE = sqrt(stats::var(ic)/N)
     x$estimate[["Main_analysis"]][Target == target_name & Regime ==  regime_name & Time_horizon == time_horizon & Target_parameter == target_parameter & Estimator == estimator,
                                   `:=`(Estimate = mean(x$prepared_data$rtmle_predicted_outcome),

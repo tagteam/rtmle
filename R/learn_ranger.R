@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Oct 28 2024 (09:26) 
 ## Version: 
-## Last-Updated: Nov 18 2026 (12:08) 
+## Last-Updated: Dec 10 2026 (11:41) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 92
+##     Update #: 95
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -31,8 +31,9 @@
 ##'   supplied, skip fitting and only predict in \code{intervened_data}.
 ##' @param ... Additional arguments passed to \code{\link[ranger]{ranger}},
 ##'   including hyperparameters.
-##' @return A list whose first element, \code{predicted_values}, is a vector of
-##'   predicted probabilities. Element \code{object} contains the fitted model.
+##' @return A list with predictions in \code{predicted_values}. Predictions are probabilities for a binary
+##'   response and regression predictions otherwise. With
+##'   \code{save_fitted_objects = TRUE}, \code{fit} contains the fitted forest.
 ##' @seealso \code{\link{superlearn}}, \code{\link{learn_glm}},
 ##'   \code{\link{learn_glmnet}}, \code{\link{learn_xgboost}}
 ##' @examples
@@ -81,7 +82,6 @@ learn_ranger <- function(
     }else{
         fit <- reuse_fit$fit
         probability <- identical(fit$treetype, "Probability estimation")
-        summary = reuse_fit$fit_summary
     }
     predicted_values <- vector(mode = "numeric",length = NROW(intervened_data))
     ivars <- all.vars(formula(character_formula))[-1]
@@ -90,22 +90,19 @@ learn_ranger <- function(
     # then check for missing values
     no_missing <- !rowSums(is.na(intervened_data))
     predicted_values[!no_missing] <- as.numeric(NA)
-    if (probability) {
-        if (inherits(try(
-            predicted_values[no_missing] <- riskRegression::predictRisk(fit,newdata = intervened_data[no_missing])
-        ),"try-error")) {
-            stop("Ranger prediction failed")
+    tryCatch({
+        if (probability) {
+            predicted_values[no_missing] <- riskRegression::predictRisk(
+                fit, newdata = intervened_data[no_missing])
+        } else {
+            predicted_values[no_missing] <- stats::predict(
+                fit, data = intervened_data[no_missing], importance = "none")$predictions
         }
-    }else{
-        if (inherits(try(
-            predicted_values[no_missing] <- stats::predict(fit,data = intervened_data[no_missing],importance = "none")$predictions
-        ),"try-error")) {
-            stop("Ranger prediction failed")
-        }
-    }
+    }, error = function(e) {
+        stop("Ranger prediction failed: ", conditionMessage(e), call. = FALSE)
+    })
     #parse_learner_output
-    output <- list(predicted_values = predicted_values,
-                   fit_summary = NULL)
+    output <- list(predicted_values = predicted_values)
     if (isTRUE(save_fitted_objects)){
         output$fit <- fit
     }

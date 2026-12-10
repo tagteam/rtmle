@@ -57,9 +57,11 @@ supplied, skip fitting and only predict in \code{intervened_data}.}
 \item{...}{Additional arguments passed to \code{\link[glmnet]{glmnet}}.}
 }
 \value{
-A list whose first element, \code{predicted_values}, is a vector of
-  predicted probabilities. Element \code{fit} contains the selected
-  coefficients, and element \code{object} contains the fitted model.
+A list with predictions in
+  \code{predicted_values} on the scale of the response
+  and the selected penalty and coefficients in
+  \code{fit_summary}. With \code{save_fitted_objects = TRUE},
+  \code{fit} is the fitted model.
 }
 \description{
 Learn nuisance-parameter models with glmnet
@@ -75,7 +77,7 @@ d <- data.table::data.table(Y = rep(c(0, 1), 10),
 predicted <- learn_glmnet("Y ~ A + L", data = d, intervened_data = d,
                           lambda = 0.01)
 head(predicted$predicted_values)
-predicted$selected.lambda
+predicted$fit_summary$selected_lambda
 }
 \seealso{
 \code{\link{superlearn}}, \code{\link{learn_ranger}},

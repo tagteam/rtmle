@@ -70,20 +70,34 @@ Treatment assignments are evaluated separately by intervention
   node. At node \code{k}, the contraindication history consists of the
   available columns \code{variable_j}, where \code{j} ranges from
   \code{max(0, k - lookback_window)} through \code{k}; the current node is
-  therefore included in the history window. Treatment values before the first
-  contraindication are left as specified by the static intervention. Calling
+  therefore included in the history window. Use this rule when the
+  current-node contraindication values are available at the treatment
+  decision. Treatment values before the first contraindication are left as
+  specified by the static intervention. Calling
   \code{treat_unless} with only \code{contra_indication}, \code{action}, and
   optionally \code{lookback_window} creates a configured intervention
   function, so it can be supplied directly to \code{\link{regime}} without
   a wrapper.
 }
 \examples{
-## Register a configured rule directly as a regime intervention function.
-## regime(...,
-##     intervene_function = treat_unless(
-##         contra_indication = "bleeding",
-##         action = 0
-##     ))
+history <- data.table::data.table(
+    A_0 = c(0L, 0L), A_1 = c(0L, 0L),
+    bleeding_0 = c(1L, 0L), bleeding_1 = c(0L, 1L)
+)
+assignments <- data.table::data.table(
+    time_node = 0:1,
+    variable = c("A_0", "A_1"),
+    value = factor(c("1", "1"), levels = c("0", "1"))
+)
+# With the default lookback, either record of bleeding prevents treatment
+# at node 1.
+treat_unless(history, assignments, time_node = 1,
+             contra_indication = "bleeding", action = 0)
+# Inspect only the current node. The first participant resumes treatment
+# at node 1.
+treat_unless(history, assignments, time_node = 1,
+             contra_indication = "bleeding", action = 0,
+             lookback_window = 0)
 }
 \seealso{
 \code{\link{intervene}}, \code{\link{regime}}

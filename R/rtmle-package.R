@@ -1,4 +1,12 @@
 #' @keywords internal
+#' @details
+#' For a new analysis, start with \code{\link{rtmle_init}}.
+#' Use \code{\link{add_long_data}} and \code{\link{discretize_data}} for
+#' record data, or \code{\link{add_wide_data}} for data already on the discrete-time format.
+#' After \code{\link{prepare_rtmle_data}}, define regimes and targets with
+#' \code{\link{regime}} and \code{\link{target}}.
+#' Set the model formulas for nuisance parameter learners with \code{\link{model_formula}}, then run the
+#' analysis with \code{\link{run_rtmle}}.
 "_PACKAGE"
 
 ## usethis namespace: start

@@ -2,9 +2,12 @@
 % Please edit documentation in R/cheap_bootstrap.R
 \name{cheap_bootstrap}
 \alias{cheap_bootstrap}
+\alias{cheap_bootstrap.rtmle}
 \title{Cheap subsampling bootstrap}
 \usage{
-cheap_bootstrap(
+cheap_bootstrap(x, ...)
+
+\method{cheap_bootstrap}{rtmle}(
   x,
   time_horizon,
   B = 20,
@@ -13,8 +16,8 @@ cheap_bootstrap(
   alpha = 0.05,
   add = TRUE,
   verbose = FALSE,
-  analyses = NULL,
   replace = FALSE,
+  targets = NULL,
   ...
 )
 }
@@ -22,33 +25,36 @@ cheap_bootstrap(
 \item{x}{An object of class \code{"rtmle"} with estimates produced by
 \code{\link{run_rtmle}}.}
 
-\item{time_horizon}{The time horizon at which to calculate bootstrap
-confidence intervals. If this is a vector, the analysis is performed for
-each element.}
+\item{...}{Additional arguments passed to \code{run_rtmle}.}
 
-\item{B}{Number of bootstrap samples.}
+\item{time_horizon}{Time-grid indices at which to calculate bootstrap
+confidence intervals. Requested horizons must have fitted estimates.
+If omitted, use the fitted horizons for the selected targets.}
+
+\item{B}{Number of new bootstrap samples.}
 
 \item{M}{Size of the bootstrap samples. The default is
-\code{0.632 * NROW(x$prepared_data)}.}
+\code{round(0.632 * NROW(x$prepared_data))}.}
 
-\item{seeds}{A vector of random seeds for controlling the
-randomness while drawing the bootstrap samples.}
+\item{seeds}{Supply a single seed to let the function generate a seed for
+each bootstrap sample. If you supply a vector of seeds, give one per
+sample. For example, if you add 10 samples to 20 existing ones with
+\code{add = TRUE}, supply 30 seeds. The function uses the last 10 to
+draw the new samples.}
 
 \item{alpha}{Significance level. Defaults to 0.05.}
 
 \item{add}{Logical. If \code{TRUE}, add new bootstrap results to existing
-bootstrap results.}
+bootstrap results for the same estimates and resampling settings.}
 
 \item{verbose}{Logical. Passed to \code{\link{run_rtmle}} to control
 verbosity.}
 
-\item{analyses}{Character vector specifying which analyses should receive
-cheap-bootstrap confidence intervals.}
-
 \item{replace}{Logical. Whether to sample with replacement. The default is
 \code{FALSE} and should usually not be changed.}
 
-\item{...}{Additional arguments passed to \code{run_rtmle}.}
+\item{targets}{Character vector specifying which fitted targets should receive
+cheap-bootstrap confidence intervals. Defaults to all fitted targets.}
 }
 \value{
 The modified \code{rtmle} object.
@@ -58,21 +64,27 @@ Cheap subsampling bootstrap confidence intervals
 }
 \details{
 Computes confidence intervals with the cheap subsampling bootstrap for a
-fitted \code{rtmle} object.
+fitted \code{rtmle} object. All estimates selected for bootstrapping must use the same estimation method.
 }
 \examples{
 \dontrun{
 data(rtmle_object)
-rtmle_object <- cheap_bootstrap(rtmle_object,
-                                 B=5,
-                                 time_horizon=1:3,
-                                 M = 0.632*NROW(x$prepared_data))
- summary(rtmle_object)
+target_name <- "Treatment effect"
+horizons <- 1:4
+
+# Use a small number of subsamples for this example.
+boot <- cheap_bootstrap(rtmle_object, B = 5, M = 250, seeds = 17,
+                        time_horizon = horizons)
+
+# Risk under each treatment regime.
+plot(boot, targets = target_name, bootstrap_conf_int = TRUE,
+     conf_int = FALSE, x_breaks = c(0, horizons))
 }
 
 }
 \seealso{
-\code{\link{run_rtmle}}, \code{\link{summary.rtmle}}
+\code{\link{run_rtmle}}, \code{\link{summary.rtmle}},
+  \code{\link{plot.rtmle}}
 }
 \author{
 Johan Sebastian Ohlendorff

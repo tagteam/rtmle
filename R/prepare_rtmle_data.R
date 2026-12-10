@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 19 2024 (10:07)
 ## Version:
-## Last-Updated: Nov 18 2026 (16:21) 
+## Last-Updated: Nov 25 2026 (16:55) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 275
+##     Update #: 276
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -74,33 +74,6 @@ prepare_rtmle_data <- function(x,...){
     if (NROW(x$prepared_data)>0){
         warning("Overwriting existing prepared data object")
     }
-    if (FALSE){
-        # NOTE: these checks are obsolete, now that the add_data function perform these checks?
-        check_id <- function(data,id,allow_null = TRUE, name = ""){
-            if (NROW(data)>0){
-                if (!inherits(data,"data.table")){
-                    if (inherits(data,"data.frame")){
-                        data.table::setDT(data)
-                    } else{
-                        warning("The object x$data$outcome_data must be a data.table, data.frame, or tibble")
-                    }
-                }
-                if (match(id,names(data),nomatch = 0) == 0){
-                    stop(paste0("The object ",name," does not have a variable called '", id,".\n"))
-                }
-            }else{
-                if (!allow_null[[1]]){
-                    stop(paste0("Data ",name," has zero rows."))
-                }
-            }
-        }
-        check_id(data = x$data$outcome_data, id = x$names$id,allow_null = FALSE,name = "x$data$outcome_data")
-        check_id(data = x$data$baseline_data, id = x$names$id,name = "x$data$baseline_data")
-        # do something else when data were added via add_wide_data
-        nix = lapply(names(x$data$timevar_data),function(nn){
-            check_id(data = x$data$timevar_data[[nn]], id = x$names$id,name = paste0("x$data$timevar_data$",nn))
-        })
-    }
     # initialize dataset with outcome data
     prepared_data <- x$data$outcome_data
     if (NROW(prepared_data) == 0){
@@ -153,6 +126,14 @@ prepare_rtmle_data <- function(x,...){
             # a variable hba1c_level_1_1 (root: hba1c_level_1)
             name_time_covariates <- unique(unlist(lapply(grep("_[1-9]+$",names(x$data$timevar_data),value=TRUE),
                                                          function(x){gsub("_[0-9]+$", "", x)})))
+            # Time zero is the only treatment and covariate node on a one-interval grid.
+            if (max_time_horizon == 1L) {
+                columns <- setdiff(names(x$data$timevar_data), x$names$id)
+                baseline_columns <- columns[endsWith(columns, "_0")]
+                if (length(baseline_columns) > 0L) {
+                    name_time_covariates <- union(name_time_covariates, sub("_0$", "", baseline_columns))
+                }
+            }
             prepared_data <- prepared_data[x$data$timevar_data,on = x$names$id]
         }else{
             name_time_covariates <- names(x$data$timevar_data)

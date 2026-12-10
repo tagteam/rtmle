@@ -12,8 +12,6 @@ run_rtmle(
   time_horizon,
   refit = TRUE,
   seed = NULL,
-  subsets = NULL,
-  keep_influence = TRUE,
   save_fitted_objects = FALSE,
   progressbar = 0,
   verbose = FALSE,
@@ -26,67 +24,44 @@ run_rtmle(
 \item{targets}{Selection of targets to analyze. If missing, all targets in
 \code{x$targets} are analyzed.}
 
-\item{learner}{A function, function name, or learner specification used to
-fit nuisance-parameter models. Must be one of:
+\item{learner}{Specification used to fit nuisance-parameter models:
 \itemize{
-  \item A single string giving the name of a learner function
-    (e.g., \code{"learn_glmnet"}) or the function itself.
-  \item A list consisting of the elements:
-    \itemize{
-      \item \code{folds}: a character string giving the name of the
-        learner function (e.g., \code{"learn_glmnet"}) or the function itself.
-      \item \code{learners}: a named list of learner specifications,
-        each of which can either be:
-        \itemize{
-          \item A single string.
-          \item A list containing \code{fun} and parameters to be
-            passed to the learner function.
-        }
-    }
-}}
+  \item A single learner name, such as \code{"learn_glmnet"}.
+  \item A list with \code{name}, \code{fun} (a function or its name), and
+    any additional arguments as named elements of the list for a single learner.
+  \item A super learner specification with \code{folds}, the number of
+    cross-validation folds, and \code{learners}, a list of candidate
+    learner specifications.
+}
+See \code{\link{parse_learners}} for examples.}
 
 \item{estimator}{Character specifying the estimator: either
 \code{"tmle"} or \code{"g-formula"}.}
 
-\item{time_horizon}{The time horizon at which to calculate
-risks. If this is a vector, the analysis is performed for
-each element.}
+\item{time_horizon}{The time-grid index at which to calculate risks.
+If this is a vector, the analysis is performed for each element.
+The default is the last index. With \code{time_grid = c(0, 30, 60)},
+use \code{time_horizon = 2} for risk by day 60.}
 
-\item{refit}{Logical. If \code{TRUE}, ignore any propensity score
-and censoring models learned in previous calls to this
-function. This may be useful to save computation time. The default
-is \code{TRUE}.}
+\item{refit}{Logical. The default, \code{TRUE}, fits the propensity
+score and censoring models again. Set \code{FALSE} to reuse them from
+a previous TMLE fit with the same learner and \code{save_fitted_objects}
+setting when the previous fit covers the requested horizons and
+regimes. The outcome regressions are fitted in each call.}
 
 \item{seed}{Seed used for cross-fitting.}
 
-\item{subsets}{A list structure for subset analyses. Each element
-is a list requiring a label, to name the subset, and a
-subset of the variable \code{x$names$id} in the data
-\code{x$prepared_data} to identify the subset. The results of
-the subset analysis are stored in
-\code{x$estimate[[subsets[[label]]]]}. An optional element of
-each subset list is called \code{append}. If a result with the same
-label already exists, estimates are appended by default; set
-\code{append = FALSE} to replace the existing result. Appending may be
-used for stratified analyses, seed-dependence studies (Monte Carlo
-error), and bootstrap analyses. See
-examples.}
+\item{save_fitted_objects}{Logical. Store the learner summaries returned
+in \code{fit_summary}. If \code{TRUE}, also store the fitted models
+returned in \code{fit}. Changing this setting forces nuisance-parameter
+models to be refitted.}
 
-\item{keep_influence}{Logical. If \code{TRUE}, store the estimated
-influence function of the estimator in the object.  Currently
-this argument is used only when argument \code{subsets} is also
-specified.}
+\item{progressbar}{Progress-bar style passed to
+\code{\link[utils]{txtProgressBar}} while fitting nuisance-parameter
+models. Use \code{0} to hide the bar.}
 
-\item{save_fitted_objects}{Logical. If \code{FALSE}, store the learner
-summary returned as element \code{fit}. If \code{TRUE}, store the full
-fitted object returned as element \code{object}. Changing this setting
-forces nuisance-parameter models to be refitted.}
-
-\item{progressbar}{Logical. If \code{TRUE}, show progress of the loops that
-fit the nuisance-parameter models.}
-
-\item{verbose}{Logical. If \code{FALSE} suppress all
-messages. \code{FALSE} is the default.}
+\item{verbose}{Logical. If \code{TRUE}, report the targets and regimes
+being fitted. The default is \code{FALSE}.}
 
 \item{...}{Further arguments can change tuning parameters. For example, use
 \code{weight_truncation = c(0.01, 0.99)} to apply weight truncation.}
@@ -105,6 +80,8 @@ If the learner specification differs from the learner used for a
   previous run on the same object, learner-dependent estimates, fitted
   objects, diagnostics, and derived intervention probabilities are cleared
   before the new analysis is run.
+  The \code{"g-formula"} option uses sequential outcome regressions and
+  skips the fitting of the treatment and censoring models and the targeting step.
 }
 \examples{
 tau <- 3
@@ -132,9 +109,18 @@ x <- target(x,name = "Outcome_risk",
                   estimator = "tmle",
                   regimes = c("Always_A","Never_A"))
 x <- model_formula(x)
-# default is undersmoothing which means: take the smallest penalty
-# where the model still converges
-x <- run_rtmle(x,learner = "learn_glmnet",time_horizon = 1:tau)
+
+# Estimate the risk contrast at the last horizon by the g-formula.
+xg <- run_rtmle(x, learner = "learn_glmnet", estimator = "g-formula",
+                time_horizon = tau)
+summary(xg)
+
+# Fit TMLE at the largest horizon first. The default glmnet selector
+# uses undersmoothing by taking the smallest penalty at convergence.
+x <- run_rtmle(x, learner = "learn_glmnet", time_horizon = tau)
+# Add earlier horizons using the same propensity and censoring models.
+x <- run_rtmle(x, learner = "learn_glmnet", time_horizon = seq_len(tau),
+               refit = FALSE)
 # with weight truncation
 xw <- run_rtmle(x,learner = "learn_glmnet",time_horizon = 1:tau,
 weight_truncation=c(0.4,0.6))
@@ -165,24 +151,13 @@ x <- run_rtmle(
     time_horizon = tau
 )
 }
-\dontrun{
-# stratified analyses
-x <- run_rtmle(x,learner = "learn_glmnet",time_horizon = tau,
-               verbose=FALSE,
-               subsets=list(list(label="Sex",variable="Sex",
-                                 level="Female",id=x$prepared_data[sex==0,id]),
-                       list(label="Sex",variable="Sex",
-                                 level="Male",id=x$prepared_data[sex==1,id])))
-}
-
-
-
 }
 \seealso{
 \code{\link{rtmle_init}}, \code{\link{prepare_rtmle_data}},
   \code{\link{regime}}, \code{\link{target}}, \code{\link{model_formula}},
   \code{\link{learn_glm}}, \code{\link{learn_glmnet}},
-  \code{\link{superlearn}}, \code{\link{summary.rtmle}}
+  \code{\link{superlearn}}, \code{\link{summary.rtmle}},
+  \code{\link{subset.rtmle}}, \code{\link{stratify.rtmle}}
 }
 \author{
 Thomas A Gerds \email{tag@biostat.ku.dk}

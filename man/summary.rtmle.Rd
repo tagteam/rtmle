@@ -22,15 +22,18 @@ analysis and all available subset analyses are combined.}
 \item{targets}{Names of targets to summarize. Defaults to all targets in the
 object.}
 
-\item{reference}{(Optional) Named list of reference regimes, one for each target.}
+\item{reference}{(Optional) Named list of reference regimes, one for each target.
+By default, use the first regime listed when the target was defined.}
 
-\item{digits}{Number of decimals for confidence intervals.}
+\item{digits}{Number of decimals for formatted estimates and confidence intervals.}
 
 \item{...}{Not used.}
 }
 \value{
 A \code{\link[data.table]{data.table}} with estimates, confidence
-  limits, and, when relevant, regime contrasts.
+  limits, and, when relevant, regime contrasts. The column
+  \code{Estimate (CI_95)} displays risks as percentages and risk
+  differences in percentage points.
 }
 \description{
 Summarize rtmle estimates

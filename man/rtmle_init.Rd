@@ -23,9 +23,11 @@ rtmle_init(
 \arguments{
 \item{time_grid}{Vector of time points that define the 
 time intervals for updating information in a longitudinal
-setting. The first value must be 0 and other values have to be on the 
-scale of the data (see @details). When \code{time_grid} is of length
-2, no information is updated after time zero.}
+setting. The first value must be 0 and other values must use the
+same units as the follow-up data. When \code{time_grid} is of length
+2, no information is updated after time zero. The fitting functions
+use indices starting at 0. For example, with \code{c(0, 30, 60)},
+the intervention nodes are 0 and 1 and the outcome horizons are 1 and 2.}
 
 \item{name_id}{Name of the subject identifier variable.}
 
@@ -36,8 +38,8 @@ appropriate when the data are recorded as calendar dates.}
 example, if \code{name_outcome = "cvddeath"} in a longitudinal setting
 with \code{time_grid} of length 4, the wide-format outcome variables are
 expected to be named \code{"cvddeath_1"}, \code{"cvddeath_2"}, and
-\code{"cvddeath_3"}. If \code{time_grid} has length 2, this should be
-the full name of the outcome variable.}
+\code{"cvddeath_3"}. If \code{time_grid} has length 2, the wide-format
+outcome variable is \code{"cvddeath_1"}.}
 
 \item{name_competing}{Name of the competing-risk variable or variable
 prefix. Can be \code{NULL} if there are no competing risks for the
@@ -48,20 +50,19 @@ Can be \code{NULL} if all subjects are uncensored; that is, if the
 minimum potential follow-up time is longer than the maximum value of
 \code{time_grid}.}
 
-\item{censored_levels}{Character vector with the censoring levels.}
+\item{censored_levels}{Character vector with two levels, for uncensored
+and censored observations, in that order.}
 
-\item{censored_label}{A single character value identifying the censoring
-level that indicates censored observations. Must be an element of
-\code{censored_levels}.}
+\item{censored_label}{A single character value identifying censored
+observations. Must be the second element of \code{censored_levels}.}
 
-\item{minority_threshold}{For binary outcomes, an integer threshold used to
-decide whether fitting nuisance-parameter regression models is feasible.
-If the number of subjects in the minority group is less than or equal to
-this threshold, regression modeling is skipped and the predicted value is
-the mean outcome.}
+\item{minority_threshold}{For binary regression responses, an integer
+threshold used to decide whether to fit nuisance-parameter regression
+models. If the number of subjects in the minority group is less than this
+threshold, use the mean response as the prediction.}
 
-\item{weight_truncation}{Two values defining the minimum and maximum
-inverse-probability weights.}
+\item{weight_truncation}{Lower and upper bounds on the cumulative treatment
+and censoring probabilities used to construct TMLE weights.}
 
 \item{prediction_range}{Two values used to constrain predicted outcome
 probabilities to the interval \code{(0, 1)}. This is required for the
@@ -80,7 +81,7 @@ A list with class \code{"rtmle"} and the following elements:
 \item targets
 \item estimate
 \item names
-\item times
+\item time_grid
 }
 }
 \description{

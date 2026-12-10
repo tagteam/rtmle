@@ -24,15 +24,18 @@
 #' @param object Object to summarize.
 #' @param analysis Name of the analysis to summarize. If omitted, the Main
 #'   analysis and all available subset analyses are combined.
-#' @param digits Number of decimals for confidence intervals.
+#' @param digits Number of decimals for formatted estimates and confidence intervals.
 #' @param targets Names of targets to summarize. Defaults to all targets in the
 #'   object.
 #' @param reference (Optional) Named list of reference regimes, one for each target.
+#'   By default, use the first regime listed when the target was defined.
 #' @param ... Not used.
 #' @details When \code{analysis} is omitted, the Main analysis is row-bound
 #'   with all available subset analyses.
 #' @return A \code{\link[data.table]{data.table}} with estimates, confidence
-#'   limits, and, when relevant, regime contrasts.
+#'   limits, and, when relevant, regime contrasts. The column
+#'   \code{Estimate (CI_95)} displays risks as percentages and risk
+#'   differences in percentage points.
 #' @seealso \code{\link{run_rtmle}}, \code{\link{target}},
 #'   \code{\link{cheap_bootstrap}}, \code{\link{plot.rtmle}}
 #' @examples
