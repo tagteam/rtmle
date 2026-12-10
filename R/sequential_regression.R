@@ -22,7 +22,8 @@ sequential_regression <- function(x,
                                   estimator,
                                   seed = seed,
                                   progressbar,
-                                  save_fitted_objects = FALSE){
+                                  save_fitted_objects = FALSE,
+                                  clever_covariate = FALSE){
     time_node = Target = Regime = Time_horizon = Estimator = Estimate = Target_parameter = Standard_error = Lower = Upper = rtmle_predicted_outcome = NULL
     N <- NROW(x$prepared_data)
     # for multi-factor interventions, the intervention_table is in long format 
@@ -173,7 +174,8 @@ sequential_regression <- function(x,
                                                  intervention_probs = inverse_probability_weights,
                                                  outcome_free_and_uncensored = outcome_free_and_uncensored,
                                                  intervention_match = imatch,
-                                                 k = k,regime = regime_name)
+                                                 k = k,regime = regime_name,
+                                                 clever_covariate = clever_covariate)
             ),"try-error")){
                 stop(paste0("Fluctuation model used in the TMLE update step failed",
                             " in the attempt to run function tmle_update at time node: ",k))
