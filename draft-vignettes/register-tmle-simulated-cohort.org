@@ -243,8 +243,7 @@ x <- regime(
     intervention = data.frame(
         node = x$intervention_nodes,
         A = factor("1", levels = c("0", "1"))
-    ),
-    verbose = FALSE
+    )
 )
 
 x$regimes$Always_A$intervention_table
@@ -276,8 +275,7 @@ x <- regime(
         time = x$intervention_nodes,
       A = factor(rep("1",5), levels = c("0", "1")),
       B = factor(c("0","0",NA,NA,NA), levels = c("0", "1"))
-    ),
-    verbose = FALSE
+    )
 )
 
 x$regimes$Always_A_not_B_in_the_beginning$intervention_table
@@ -366,8 +364,7 @@ x_dynamic <- regime(
         A = factor("1", levels = c("0", "1"))
     ),
     intervene_function = stop_A_after_bleeding,
-    adherence_model_strata = NULL,
-    verbose = FALSE
+    adherence_model_strata = NULL
 )
 x_dynamic <- model_formula(x_dynamic, verbose = FALSE)
 x_dynamic$models$time_1$A_until_bleeding$A_1$formula
@@ -394,8 +391,7 @@ x_stratified <- regime(
         A = factor("1", levels = c("0", "1"))
     ),
     intervene_function = stop_A_after_bleeding,
-    adherence_model_strata = "bleeding",
-    verbose = FALSE
+    adherence_model_strata = "bleeding"
 )
 #+END_SRC
 
@@ -627,8 +623,7 @@ x <- regime(
     intervention = data.frame(
         time = x$intervention_nodes,
         A = factor("1", levels = c("0", "1"))
-    ),
-    verbose = FALSE
+    )
 )
 
 x <- regime(
@@ -638,8 +633,7 @@ x <- regime(
         time = x$intervention_nodes,
       A = factor(rep("1",5), levels = c("0", "1")),
       B = factor(c("0","0",NA,NA,NA), levels = c("0", "1"))
-    ),
-    verbose = FALSE
+    )
 )
 
 x <- target(
