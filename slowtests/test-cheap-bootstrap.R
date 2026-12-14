@@ -29,8 +29,8 @@ test_that("Cheap bootstrap confidence intervals",{
                     timevar_data=ld$timevar_data)
     x <- add_baseline_data(x,data=ld$baseline_data)
     x <- discretize_data(x,start_followup_date = 0)
-    x <- regime(x,name = "Always_A",intervention = data.frame("time"=x$intervention_nodes,"A" = factor("1",levels = c("0","1"))),verbose = FALSE)
-    x <- regime(x,name = "Never_A",intervention = data.frame("time"=x$intervention_nodes,"A" = factor("0",levels = c("0","1"))),verbose = FALSE)
+    x <- regime(x,name = "Always_A",intervention = data.frame("time"=x$intervention_nodes,"A" = factor("1",levels = c("0","1"))))
+    x <- regime(x,name = "Never_A",intervention = data.frame("time"=x$intervention_nodes,"A" = factor("0",levels = c("0","1"))))
     x <- prepare_rtmle_data(x)
     x <- target(x,name = "Outcome_risk",estimator = "tmle",regimes = c("Always_A","Never_A"))
     x <- model_formula(x)
@@ -63,7 +63,7 @@ test_that("cheap bootstrap matches a manual loop with and without replacement", 
     x <- discretize_data(x,start_followup_date = 0)
     x <- protocol(x, name = "Always_A", intervention = data.frame(
         time = x$intervention_nodes, A = factor("1", levels = c("0", "1"))
-    ), verbose = FALSE)
+    ))
     x <- prepare_rtmle_data(x)
     x <- target(x, name = "Outcome_risk", estimator = "tmle",
                 regimes = "Always_A")

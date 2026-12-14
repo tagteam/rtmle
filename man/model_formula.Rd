@@ -31,7 +31,7 @@ their most recent values on the right-hand side of formulas.}
 \item{exclusion_rules}{Additional exclusion rules given as a
 named list. Names are variables occurring on the left-hand side of a
 formula, and elements are variables to exclude from the right-hand side.
-E.g., \code{list("A_4"="age")} removes variable \code{"age"} from the propensity
+E.g., \code{list("^A_4$" = "^age$")} removes variable \code{"age"} from the propensity
 score model for treatment variable \code{"A_4"}.
 Regular expressions are interpreted by \code{grep} so that
 \code{list("*"="age")} removes variable \code{"age"} from all formulas and
@@ -39,8 +39,12 @@ Regular expressions are interpreted by \code{grep} so that
 where the outcome is a censoring node (assuming \code{x$name$censoring="dropout"}).}
 
 \item{inclusion_rules}{Additional inclusion rules given as a
-named list. Names are variables occurring on the left-hand side of a
-formula, and elements are variables to include on the right-hand side.}
+named list. Names are regular expressions matching variables on the
+left-hand side of a formula, and elements are column names in the prepared data
+to include on the right-hand side of a formula. Inclusion rules are applied after exclusions.
+For example, a rule for \code{"^Y_1$"} applies to the first outcome
+regression. Its response is the observed outcome for horizon 1 and
+a pseudo-outcome for later horizons.}
 
 \item{lag}{For continuous-time analyses, maximum number of previous event
 indices in each model. Baseline covariates remain available. By default,
@@ -68,26 +72,34 @@ The modified \code{rtmle} object.
 Specify formulas for nuisance-parameter models
 }
 \details{
-Because the data are discretized, time-dependent covariates at time \code{k}
-are not included in treatment models at time \code{k}, except at time 0.
-This avoids encoding an ordering assumption in which \code{L_k} precedes
-\code{A_k} when, in the original event history, \code{A_k} may occur before
-\code{L_k}. Dynamic adherence models therefore use the history available
-before the treatment decision. See \code{adherence_model_strata} in
-\code{\link{regime}} for optional subgroup-specific fitting; those
-variables are not added as current-node predictors.
+After preparing the data and defining the regimes, use this function to
+build the formulas for the treatment, censoring, and sequential outcome
+models. The formulas are stored in \code{x$models} by intervention node.
+At node \code{k}, the treatment formulas are specific to each regime and
+are created for the treatments it assigns at that node. The outcome and,
+if specified, censoring formulas belong to the following interval. For
+example, \code{x$models$time_0$outcome} contains the outcome formula for
+the first interval. \code{\link{run_rtmle}} uses the stored formulas to
+fit the models.
 
-The treatment factorization is set separately for each regime with
-\code{multiple_treatment_factorization}. See \code{\link{regime}}
-for the dynamic-regime instruction interface.
-The factorization choice matters only when multiple treatment variables
-are assigned at the same intervention node.
+By default, the formulas use baseline covariates and the available
+history of time-dependent variables, omitting constant covariates.
+At node \code{k > 0}, treatment models use time-dependent predictors
+through \code{k - 1}, since a measurement recorded at node \code{k}
+may have been taken after treatment. At node 0, they can use values
+recorded at baseline. The outcome and censoring models for the interval
+following node \code{k} can use predictors through node \code{k},
+including treatment at that node.
 
-For a dynamic regime, a user-supplied \code{intervene_function} changes the
-treatment response to observed-versus-intervened adherence. The response is
-binary, and \code{adherence_model_strata} in \code{\link{regime}} can
-request separate fits in pre-decision subgroups. Stratification variables
-are not added as current-interval predictors.
+Use \code{Markov} to keep only the most recent eligible value of selected
+time-dependent predictors, and \code{exclude_variables} to omit variables
+from the default predictor set for all formulas. Use
+\code{exclusion_rules} and \code{inclusion_rules} to change the predictors
+for selected model responses. Inclusion rules are applied after exclusions,
+so they can add a variable back to a particular formula.
+
+See \code{\link{regime}} for how simultaneous treatment assignments and
+dynamic interventions are represented in the treatment models.
 
 In continuous time, formula rules refer to event indices rather than
 time indeces. For example, \code{A_0} is baseline treatment,
@@ -127,17 +139,17 @@ x <- regime(x,name = "Use_A_not_B",
 x <- model_formula(x)
 x$models
 # remove age from all formulas
-x <- model_formula(x,exclusion_rules=list("*"="age"))
+x <- model_formula(x,exclusion_rules=list(".*" = "^age$"))
 # remove age from the stroke_1 formula
-x <- model_formula(x,exclusion_rules=list("stroke_1"="age"))
+x <- model_formula(x,exclusion_rules=list("^stroke_1$" = "^age$"))
 x$models
 # remove age from all stroke formulas
-x <- model_formula(x,exclusion_rules=list("stroke_*"="age"))
+x <- model_formula(x,exclusion_rules=list("^stroke_" = "^age$"))
 # remove age and changeSBP_0 from dropout_1 and dropout_2 formulas
-x <- model_formula(x,exclusion_rules=list("dropout_[1:2]"="age|changeSBP_0"))
+x <- model_formula(x,exclusion_rules=list("^dropout_[12]$" = c("^age$", "^changeSBP_0$")))
 x$models
 # remove all changeSBP_t variables from dropout_1 and dropout_2 formulas
-x <- model_formula(x,exclusion_rules=list("dropout_[1:2]"="changeSBP_*"))
+x <- model_formula(x,exclusion_rules=list("^dropout_[12]$" = "^changeSBP_"))
 x$models
 # Keep age in the first stroke model and omit it from the other models.
 x <- model_formula(x, exclude_variables = "age",

@@ -37,7 +37,10 @@ contraindication. A single value is recycled across treatment variables;
 otherwise values must be supplied in the order of the treatment variables
 in \code{intervention_table}. Named values may instead be supplied using
 the unsuffixed treatment names; names for treatment variables not yet
-assigned at the current node are ignored. Values whose character
+assigned at the current node are ignored. This mean
+that we can write \code{action = c(A = 0, B = 1)} to assign \code{0} to treatment
+variable \code{A} and \code{1} to treatment variable \code{B} after a
+contraindication. Values whose character
 representation matches a treatment-option label are converted to a
 factor using those options; thus both \code{0} and \code{"0"} match a
 treatment option labelled \code{"0"}. \code{NA} always means that the
@@ -70,8 +73,10 @@ Treatment assignments are evaluated separately by intervention
   node. At node \code{k}, the contraindication history consists of the
   available columns \code{variable_j}, where \code{j} ranges from
   \code{max(0, k - lookback_window)} through \code{k}; the current node is
-  therefore included in the history window. Treatment values before the first
-  contraindication are left as specified by the static intervention. Calling
+  therefore included in the history window. Use this rule when the
+  current-node contraindication values are available at the treatment
+  decision. Treatment values before the first contraindication are left as
+  specified by the static intervention. Calling
   \code{treat_unless} with only \code{contra_indication}, \code{action}, and
   optionally \code{lookback_window} creates a configured intervention
   function, so it can be supplied directly to \code{\link{regime}} without

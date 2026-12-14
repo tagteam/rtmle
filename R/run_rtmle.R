@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul  1 2024 (09:11)
 ## Version:
-## Last-Updated: Dec  3 2026 (11:57) 
+## Last-Updated: Dec 14 2026 (19:54) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 708
+##     Update #: 667
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -23,33 +23,29 @@
 #' @param x Object of class \code{"rtmle"}.
 #' @param targets Selection of targets to analyze. If missing, all targets in
 #'     \code{x$targets} are analyzed.
-#' @param learner A function, function name, or learner specification used to
-#'   fit nuisance-parameter models. In continuous time, supply a named list
-#'   as described below. In discrete time, supply one of the following.
+#' @param learner Specification used to fit nuisance-parameter models:
 #'   \itemize{
-#'     \item A single string giving the name of a learner function
-#'       (e.g., \code{"learn_glmnet"}) or the function itself.
-#'     \item A list consisting of the elements:
-#'       \itemize{
-#'         \item \code{folds}: a character string giving the name of the
-#'           learner function (e.g., \code{"learn_glmnet"}) or the function itself.
-#'         \item \code{learners}: a named list of learner specifications,
-#'           each of which can either be:
-#'           \itemize{
-#'             \item A single string.
-#'             \item A list containing \code{fun} and parameters to be
-#'               passed to the learner function.
-#'           }
-#'       }
+#'     \item A single learner name, such as \code{"learn_glmnet"}.
+#'     \item A list with \code{name}, \code{fun} (a function or its name), and
+#'       any additional arguments as named elements of the list for a single learner.
+#'     \item A super learner specification with \code{folds}, the number of
+#'       cross-validation folds, and \code{learners}, a list of candidate
+#'       learner specifications.
 #'   }
+#'   See \code{\link{parse_learners}} for examples.
 #' @param estimator Character specifying the estimator. Discrete-time analyses
 #'     support \code{"tmle"} and \code{"g-formula"}. Continuous-time analyses
 #'     support \code{"tmle"}, \code{"one-step"} for one-step ICE-IPCW, and
 #'     \code{"sequential_regression"} for the ICE-IPCW estimate.
+#'     The \code{"g-formula"} option uses sequential outcome regressions and
+#'     skips the fitting of the treatment and censoring models and the targeting step (discrete-time).
+#'     Similarly, \code{"sequential_regression"} uses sequential outcome regressions and skips
+#'     the fitting of the treatment models and the targeting step (continuous-time).
 #' @param time_horizon The time horizon at which to calculate
 #'     risks. If this is a vector, the analysis is performed for
 #'     each element. These are indices into the registered time grid, starting
-#'     at 1. By default, the last node is used.
+#'     at 1. By default, the last node is used. With \code{time_grid = c(0, 30, 60)},
+#'     use \code{time_horizon = 2} for risk by day 60.
 #' @param refit Logical. The default, \code{TRUE}, fits the propensity
 #'     score and censoring models again. For discrete-time TMLE, set
 #'     \code{FALSE} to reuse them from a previous fit with the same learner
@@ -58,14 +54,15 @@
 #'     \code{FALSE} reuses available models for each regime when the nuisance
 #'     model settings match. Outcome regressions are fitted in each call.
 #' @param seed Seed used for cross-fitting.
-#' @param save_fitted_objects Logical. If \code{FALSE}, store the learner
-#'   summary returned as element \code{fit}. If \code{TRUE}, store the full
-#'   fitted object returned as element \code{object}. Changing this setting
-#'   forces nuisance-parameter models to be refitted.
-#' @param progressbar Logical. If \code{TRUE}, show progress of the loops that
-#'   fit the nuisance-parameter models.
-#' @param verbose Logical. If \code{TRUE}, show progress messages.
-#'     \code{FALSE} is the default.
+#' @param save_fitted_objects Logical. Store the learner summaries returned
+#'   in \code{fit_summary}. If \code{TRUE}, also store the fitted models
+#'   returned in \code{fit}. Changing this setting forces nuisance-parameter
+#'   models to be refitted.
+#' @param progressbar Progress-bar style passed to
+#'   \code{\link[utils]{txtProgressBar}} while fitting nuisance-parameter
+#'   models. Use \code{0} to hide the bar.
+#' @param verbose Logical. If \code{TRUE}, report the targets and regimes
+#'     being fitted. The default is \code{FALSE}.
 #' @param ... Further arguments can change tuning parameters. For example, use
 #'   \code{weight_truncation = c(0.01, 0.99)} to apply weight truncation.
 #' @return The modified object contains the fitted nuisance parameter

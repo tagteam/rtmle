@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: feb 24 2026 (11:04)
 ## Version:
-## Last-Updated: Nov 19 2026 (10:09) 
+## Last-Updated: Dec 14 2026 (14:12) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 146
+##     Update #: 147
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -75,7 +75,7 @@
 #'   aggregate multiple values within the same interval (e.g., \code{mean},
 #'   \code{median}). For \code{method = "measurement"}, the default is
 #'   \code{mean}; the resulting interval value is carried forward when no
-#'   measurement overlaps an interval. Use \code{last} to select the last
+#'   measurement overlaps an interval. Use \code{"last"} to select the last
 #'   measurement within each interval before carrying it forward.
 #'
 #' @param fill Value used to fill missing cells in the wide-format output.

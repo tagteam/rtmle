@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot.stratified_rtmle.R
 \name{plot.stratified_rtmle}
 \alias{plot.stratified_rtmle}
-\title{Plot stratified rtmle analyses}
+\title{Plot rtmle analyses for each subgroup defined by a stratifying variable}
 \usage{
 \method{plot}{stratified_rtmle}(x, ...)
 }
@@ -17,7 +17,7 @@
 A \code{\link[ggplot2]{ggplot}} object.
 }
 \description{
-Plots fitted estimates with one row per stratum and one column per target.
+Plots fitted estimates with one row per subgroup and one column per target.
 }
 \examples{
 data(rtmle_object)

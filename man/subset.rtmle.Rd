@@ -11,7 +11,8 @@
 \code{\link{prepare_rtmle_data}}.}
 
 \item{subset}{Logical expression evaluated in \code{x$prepared_data}.
-Rows where the expression is \code{TRUE} are selected.}
+Rows where the expression is \code{TRUE} are selected.
+Rows where the expression is \code{NA} are dropped.}
 
 \item{ids}{Participant IDs to select. Supply either \code{subset} or
 \code{ids}.}
@@ -30,9 +31,9 @@ Use \code{\link{run_rtmle}} to fit the analysis on the selected data.
 data(rtmle_object)
 
 # Select a subgroup and refit the analysis within it.
-women <- subset(rtmle_object, sex == 0)
-women <- run_rtmle(women, time_horizon = 2)
-summary(women)
+subgroup <- subset(rtmle_object, sex == 0)
+subgroup <- run_rtmle(subgroup, time_horizon = 2)
+summary(subgroup)
 
 # Select participants using a list of IDs.
 participant_ids <- c(1L, 3L, 5L)

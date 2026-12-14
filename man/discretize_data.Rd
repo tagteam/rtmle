@@ -19,13 +19,11 @@ with \code{\link{add_long_data}} and baseline data added with
 \code{\link{add_baseline_data}}.}
 
 \item{start_followup_date}{Name of a Date variable in the baseline data
-column that contains each subject's follow-up start. That date is
-subtracted from outcome, competing-risk, censoring, and time-varying
-covariate dates. Use \code{0} (or omit the argument) when all long-format
-dates are already durations on the time-on-study scale. If long-format
-dates are \code{Date} objects, this argument must name a \code{Date} column.
-The long-format date columns are converted to numeric days since each
-subject's start of followup date.}
+column that contains each subject's start of follow-up used to determine
+duration since start of follow-up. This variable is
+the calendar date at which follow-up starts, or
+zero when the supplied dates are already on the time-on-study scale.
+If the data is already on the time-on-study scale, use \code{0} or omit the argument.}
 
 \item{mappings}{Named list of instructions for how to map long-format source variables stored in
   \code{x$long_data$timevar_data}
@@ -40,11 +38,12 @@ The mappings/instructions can also be communicated through
   A mapping can be a character string naming a built-in
   method (see below) or a named list containing \code{method} and method-specific arguments.
   Each mapping may optionally contain \code{variable}, naming the source
-  variable in \code{x$long_data$timevar_data}, see @examples. If omitted, the name of the source variable
+  variable in \code{x$long_data$timevar_data} (see the Examples section).
+  If omitted, the name of the source variable
   is assumed to be the same as the name of output variable.
   Names of \code{mappings} become output variable names in wide format.
-  A mapping can include \code{baseline_lookback} to override the
-  function-level default for that output variable.
+  For a given variable in this list, use \code{baseline_lookback} to override the
+  default.
 
   The built-in methods are:
   \describe{
@@ -73,49 +72,35 @@ The mappings/instructions can also be communicated through
       occurred within the corresponding grid interval, rather than an
       indicator carried forward after the first event.}
     \item{\code{"periodic_event"}}{Alias for \code{"event_interval"}}
-    \item{\code{"any_exposure"}}{Calculates the overlap between exposure intervals
-      and intervals on the discrete time grid. Creates an indicator that exposure
-      overlaps the grid interval by more than \code{threshold} time units.
-      The threshold must be between 0 and 1. The default threshold is 0, so any
-      positive overlap counts as
-      exposure. When \code{baseline_exposure_start}
+    \item{\code{"exposure_time"}}{Returns the total amount of time
+      for each grid interval that is covered by the exposure. When \code{baseline_exposure_start}
       is set to \code{TRUE} then the wide format variable at time zero takes value 1
       if a \code{start_date} equals time zero. This is interpreted as a baseline treatment assignment.
-      The source data require a \code{start_date} and a \code{end_date} column.}
+      The source data require a \code{start_date} and a \code{end_date}
+      column.}
+    \item{\code{"any_exposure"}}{
+      Like \code{"exposure_time"} but returns a binary indicator for each grid interval
+      that is 1 if the percentage of time in the interval that is covered by the exposure exceeds a threshold
+      \code{threshold} (default 0) and 0 otherwise. }
     \item{\code{"has_exposure"}}{Same as \code{any_exposure} but with default threshold 0.5.}
-    \item{\code{"exposure_time"}}{Returns the total amount of time for
-      which the exposure overlaps each grid interval. When \code{baseline_exposure_start}
-      is set to \code{TRUE} then the wide format variable at time zero takes value 1
-      if a \code{start_date} equals time zero. This is interpreted as a baseline treatment assignment.
-      The source data require a \code{start_date} and a \code{end_date}
-      column.}
-    \item{\code{"exposure_percent"}}{Returns the fraction of each grid
-      interval covered by the exposure. When \code{baseline_exposure_start}
-      is set to \code{TRUE} then the wide format variable at time zero takes value 1
-      if a \code{start_date} equals time zero. This is interpreted as a baseline treatment assignment.
-      The source data require a \code{start_date} and a \code{end_date}
-      column.}
-  }
+    \item{\code{"exposure_percent"}}{
+      Same as \code{exposure_time} but divided by the length of the grid interval.}
+  }}
 
-  With a positive value for \code{baseline_lookback} the time grid is expanded by 
-  the interval \code{[-baseline_lookback, 0]} for the calculation of exposure at time 0.}
-
-\item{verbose}{Logical. If \code{FALSE}, suppress informational messages
-generated while checking date formats.}
+\item{verbose}{Logical. If \code{FALSE}, suppress messaging while checking date formats.}
 
 \item{baseline_lookback}{Non-negative numeric scalar giving the default
 lookback interval, on the same time scale as \code{x$time_grid_scale}.
 This is the default for every time-varying output mapping. A scalar
 applies to every mapping. A mapping-specific
-\code{baseline_lookback} overrides this default.
+\code{baseline_lookback} overrides the default.
 When positive, the first time-varying-covariate interval is changed from
 \code{[0, 0]} to
 \code{[-baseline_lookback, 0]}. This interval is used only for
-time-varying covariates; outcome, censoring, and competing-risk data
-continue to use the original follow-up grid. The default is \code{0},
-which preserves the usual grid.}
+time-varying covariates. The default is \code{0},
+which preserves the usual time grid.}
 
-\item{...}{alternative way to specify elements of \code{mappings}.}
+\item{...}{Alternative way to specify elements of \code{mappings}.}
 }
 \value{
 The modified \code{rtmle} object with wide-format outcome and
@@ -127,23 +112,21 @@ This is the high-level conversion function; \code{\link{map_data_to_grid}}
 performs the individual data-to-grid mappings.
 }
 \details{
-\code{start_followup_date} is the calendar date at which follow-up starts, or
-zero when the supplied dates are already on the time-on-study scale.
+Discretizes event dates and concomitant marker information. A single
+long-format variable may yield multiple wide-format variables.
+Calendar dates are first converted to numeric time since each subject's
+follow-up start, before the discrete grid is built. This conversion is
+recorded in the object, so repeated calls do not subtract the start date
+twice.
 
-The function discretizes dates of events and concomitant marker
-information. Multiple wide-format variables may result from a single
-long-format variable. Calendar dates are converted to numeric time since
-subject-specific follow-up start before the discrete grid is constructed.
 If \code{baseline_lookback} is positive, observations between
-\code{-baseline_lookback} and zero can contribute to the interval-zero
-time-varying covariate values. With variable-specific lookbacks, this
-extension is applied separately for each output mapping; a lookback in an
-individual mapping overrides the function-level default.
-The conversion is recorded in the object so that repeated calls do not
-subtract the start date a second time. Once the outcome, censoring, and
-competing-risk histories have been discretized, repeated calls reuse them
-and only update the time-varying data; supplying new data with
-\code{\link{add_long_data}} resets this state.
+\code{-baseline_lookback} and zero can contribute to the
+time-varying covariate values at time zero. Variable-specific lookbacks
+can also be supplied.
+
+Once the outcome, censoring, and competing-risk histories are discretized,
+repeated calls reuse them and only update the time-varying data. Supplying
+new data with \code{\link{add_long_data}} resets the \code{rtmle} object.
 }
 \examples{
 x <- rtmle_init(time_grid = 0:2,name_id = "id",
@@ -168,6 +151,7 @@ x <- add_baseline_data(x,data=data.frame(id=1:7,age=40:46))
 # mapping-specific lookback for L.
 x <- discretize_data(x,L=list(method="locf", baseline_lookback=30),
                 A=list(method="exposure_percent"),
+                V="exposure_time",
                 baseline_lookback=180)
 x$data$timevar_data$L
 x$data$timevar_data$V
@@ -200,10 +184,14 @@ x_calendar <- add_long_data(
     outcome_data = data.frame(id = 1:2, date = start_dates + 250),
     timevar_data = list(bleeding = data.frame(id = 1:2, date = as.Date("2020-02-18")))
 )
-# Use NA for elapsed time before the first event.
+# The event indicator stays on after the first event. The interval indicator
+# marks only the interval containing the event. periodic_event is an alias
+# for event_interval. Use NA for elapsed time before the first event.
 x_calendar <- discretize_data(
     x_calendar, start_followup_date = "start",
+    bleeding = "event",
     bleeding_in_interval = list(variable = "bleeding", method = "event_interval"),
+    bleeding_periodic = list(variable = "bleeding", method = "periodic_event"),
     days_since_bleeding = list(variable = "bleeding", method = "time_since_event",
                                values = c(1, NA_real_)),
     bleeding_status = list(variable = "bleeding", method = "chronic_disease")

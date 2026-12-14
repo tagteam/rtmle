@@ -19,21 +19,32 @@ add_long_data(
 \item{x}{An object of class \code{"rtmle"}, created by
 \code{\link{rtmle_init}}.}
 
-\item{outcome_data}{A data frame with the subject identifier named as
-\code{x$names$id} and a column with outcome event times. Only subjects
-who experience an outcome event need rows.}
+\item{outcome_data}{A data frame with two columns. The first column
+is the subject identifier and needs to be named as \code{x$names$id}.
+The second column is called \code{"date"} and contains outcome event times either as
+calendar dates or as numeric values. Date values are used by \code{discretize_data} to calculate
+durations from a subject specific start of followup date. Numeric values are typically  
+pre-computed durations since a start of followup date.
+Only subjects who experience an outcome event should have rows. In case of multiple rows per
+subject only the first occurrence is stored.}
 
-\item{censored_data}{A data frame with subject identifiers and
-end-of-follow-up times for subjects who are censored.}
+\item{censored_data}{Similar as \code{outcome_data} but with dates and duration indicating
+end-of-followup instead of outcome event. Only subjects who are lost to followup before the outcome/competing revent should have rows.
+In case of multiple rows per
+subject only the first occurrence is stored.}
 
-\item{competing_data}{A data frame with subject identifiers and competing
-event times. Only subjects who experience a competing event need rows.}
+\item{competing_data}{Similar as \code{outcome_data} but with dates and duration indicating
+  a competing event instead of an outcome event. Only subjects who experience a competing event should have rows.
+In case of multiple rows per
+  subject only the first occurrence is stored.}
 
 \item{timevar_data}{A named list of data frames for treatment and
 time-varying covariates. Each data frame must contain the subject
-identifier and either a time column or the columns \code{start_date}
-and \code{end_date}. It may also contain a \code{value} column.
-Multiple rows per subject are allowed.}
+identifier initialized as \code{x$names$id} and date information: 
+either a single variable called \code{"date"} or two columns called \code{"start_date"} and \code{"end_date"}. 
+The date information is either provided as calendar dates or as pre-computed durations since
+a start of followup date. In addition, the data frame may 
+contain a \code{value} column. No entry, one row, or multiple rows per subject are allowed.}
 
 \item{...}{Named data-frame arguments for treatment or time-varying
 covariates. This is an alternative to passing those data frames through

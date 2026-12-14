@@ -3,7 +3,7 @@
 \name{stratify}
 \alias{stratify}
 \alias{stratify.rtmle}
-\title{Fit an rtmle analysis separately by stratum}
+\title{Fit an rtmle analysis separately by subgroups of patients}
 \usage{
 stratify(x, ...)
 
@@ -28,32 +28,25 @@ are grouped by their observed values.}
 }
 \value{
 An object of class \code{stratified_rtmle}, a named list containing
-  one fitted \code{rtmle} object per stratum. The attributes \code{variable},
+  one fitted \code{rtmle} object per subgroup. The attributes \code{variable},
   \code{breaks} (when supplied), and \code{counts} give the column name,
   interval boundaries, and participant counts, respectively.
 }
 \description{
-Selects participants by factor level, numeric value, or numeric interval
-and refits the analysis in each group.
+Split participants by a baseline covariate and fit the analysis separately
+in each group.
 }
 \details{
-Empty factor levels and intervals are skipped. Participants with
-  missing values or values outside the specified intervals are excluded with
-  a warning. The function also warns when there are more than 20 nonempty
-  strata or when a stratum contains fewer than 30 participants.
-  The groups are used only to select participants.
+Uses \code{run_rtmle} within each subgroup.
+  The regressions still use the original subgroup
+  variable if the formulas include it.
 }
 \examples{
 data(rtmle_object)
 
-# Fit separate analyses for the two values of the numeric indicator sex.
-by_sex <- stratify.rtmle(rtmle_object, sex, time_horizon = 1:2)
-print(by_sex)
-
-# Use break points to select age groups and retain age as a numeric covariate.
-by_age <- stratify.rtmle(rtmle_object, "age", breaks = c(-Inf, 50, Inf),
-                        time_horizon = 1:2)
-summary(by_age)
+by_age <- stratify(rtmle_object, age, breaks = c(-Inf, 50, Inf),
+                   time_horizon = 2, targets = "Treatment effect")
+summary(by_age, targets = "Treatment effect")
 }
 \seealso{
 \code{\link{subset.rtmle}}, \code{\link{run_rtmle}},

@@ -1,6 +1,6 @@
-#' Plot stratified rtmle analyses
+#' Plot rtmle analyses for each subgroup defined by a stratifying variable
 #'
-#' Plots fitted estimates with one row per stratum and one column per target.
+#' Plots fitted estimates with one row per subgroup and one column per target.
 #'
 #' @param x A fitted \code{stratified_rtmle} object.
 #' @param ... Arguments passed to \code{autoplot.stratified_rtmle}, including

@@ -1,12 +1,12 @@
-#' Summarize stratified rtmle analyses
+#' Summarize rtmle analyses within subgroups defined by a stratifying variable
 #'
-#' Combines the estimates and regime contrasts from each stratum.
+#' Combines the estimates and regime contrasts from each subgroup.
 #'
 #' @param object A fitted \code{stratified_rtmle} object.
-#' @param ... Arguments passed to \code{\link{summary.rtmle}} for each stratum,
+#' @param ... Arguments passed to \code{\link{summary.rtmle}} for each subgroup,
 #'   such as \code{targets}, \code{reference}, and \code{digits}.
 #' @return A \code{\link[data.table]{data.table}} with a column identifying the
-#'   stratum and the estimates from each fit. The column is named after the
+#'   subgroup and the estimates from each fit. The column is named after the
 #'   stratifying variable, with a numeric suffix if the name is already used.
 #' @seealso \code{\link{stratify.rtmle}}, \code{\link{summary.rtmle}}
 #' @examples

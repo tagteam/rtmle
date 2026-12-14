@@ -137,8 +137,7 @@ test_that("a regime can start after baseline when censoring is modeled", {
     x <- add_wide_data(x, outcome_data = outcomes, timevar_data = list(A = treatments))
     x <- prepare_rtmle_data(x)
     x <- regime(x, "start_at_1", intervention = data.frame(time_node = 1,
-                                                           A = factor(1, levels = 0:1)),
-                expand = FALSE)
+                                                           A = factor(1, levels = 0:1)))
     x <- target(x, "risk", "start_at_1")
     x <- model_formula(x, verbose = FALSE)
     fit <- run_rtmle(x)

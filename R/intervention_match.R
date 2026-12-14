@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: apr 23 2026 (16:09) 
 ## Version: 
-## Last-Updated: sep 18 2026 (11:22) 
-##           By: Thomas Alexander Gerds
-##     Update #: 29
+## Last-Updated: Dec 14 2026 (14:05) 
+##           By: Johan Sebastian Ohlendorff
+##     Update #: 34
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -16,14 +16,14 @@
 ### Code:
 ##' Check adherence to a regime
 ##'
-##' Builds the \code{intervention_match} matrix for a regime. The function is
+##' This function is used internally. It builds the \code{intervention_match} matrix for a regime,
+##' where each row corresponds to an individual and each column corresponds to a
+##' treatment node. A matrix entry is 1 if the observed treatment matches the regime-prescribed
+##' treatment at that node, and 0 otherwise. 
+##' The function is
 ##' called by \code{\link{regime}} when \code{\link{prepare_rtmle_data}} has
 ##' already been run, and by \code{\link{run_rtmle}} if the matrix is still
-##' missing at estimation time. For a user-defined intervention, observed
-##' treatment is compared row by row with the history-dependent values returned
-##' by the intervention function. Thus stopping treatment after a
-##' contraindication is adherent when that is what the rule prescribes.
-##'
+##' missing at estimation time. 
 ##' @title Check adherence to a regime
 ##' @param x An \code{rtmle} object as returned by \code{\link{rtmle_init}}.
 ##' @param regime_name Name of the regime to check.
@@ -42,7 +42,7 @@
 ##' x$regimes$Always_A$intervention_match <- NULL
 ##' x <- intervention_match(x, "Always_A")
 ##' x$regimes$Always_A$intervention_match
-##' @export 
+##' @export
 ##' @author Thomas A. Gerds <tag@@biostat.ku.dk>
 intervention_match <- function(x,regime_name){
     if (isTRUE(x$continuous_time)) return(continuous_intervention_match(x, regime_name))

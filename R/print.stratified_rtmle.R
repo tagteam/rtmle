@@ -1,6 +1,6 @@
-#' Print stratified rtmle analyses
+#' Print rtmle analyses by subgroup defined by a stratifying variable
 #'
-#' Prints the number of participants and the estimates for each stratum.
+#' Prints the number of participants and the estimates for each subgroup.
 #'
 #' @param x A fitted \code{stratified_rtmle} object.
 #' @param ... Arguments passed to \code{\link{summary.stratified_rtmle}}, such

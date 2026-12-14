@@ -39,8 +39,8 @@ test_that("TMLE with a tree ensemble recovers both one-interval risks and IC sta
     outcome <- data.frame(id = id, Y_1 = c(rep(c(0, 0, 0, 1), 10), rep(c(0, 1, 1, 1), 10)))
     x <- add_wide_data(x, outcome_data = outcome, timevar_data = list(A = treatment))
     x <- prepare_rtmle_data(x, verbose = FALSE)
-    x <- regime(x, name = "treated", treatment_variables = "A", intervention = 1, verbose = FALSE)
-    x <- regime(x, name = "untreated", treatment_variables = "A", intervention = 0, verbose = FALSE)
+    x <- regime(x, name = "treated", treatment_variables = "A", intervention = 1)
+    x <- regime(x, name = "untreated", treatment_variables = "A", intervention = 0)
     x <- target(x, name = "risk", regimes = c("treated", "untreated"))
     x <- model_formula(x, verbose = FALSE)
     fit <- run_rtmle(x, time_horizon = 1L, seed = 13, save_fitted_objects = TRUE,

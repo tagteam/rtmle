@@ -4,7 +4,7 @@
 \alias{plot_treatment_trajectories}
 \title{Plot individual treatment trajectories}
 \usage{
-plot_treatment_trajectories(x, treatment_variables = NULL)
+plot_treatment_trajectories(x, treatment_variables = NULL, show_points = TRUE)
 }
 \arguments{
 \item{x}{An object of class \code{"rtmle"} containing long-format and/or
@@ -14,6 +14,9 @@ wide-format treatment data.}
 By default, names in \code{x$names$treatment_options} (or the treatment
 variables of a stored regime) are used. Supplying this argument is useful
 before a regime has been added to an object.}
+
+\item{show_points}{Logical. Show black dots on the continuous-time
+trajectories. Defaults to \code{TRUE}.}
 }
 \value{
 A \code{ggplot2} object. The y-axis contains subjects numbered from
@@ -31,8 +34,8 @@ are displayed side by side.
 \details{
 For multiple treatment variables, colour identifies the joint treatment
 state (for example, \code{A=1, B=0}), preserving one horizontal trajectory
-per subject. In the continuous-time panel, observed point-format values are
-overlaid as points; exposure-interval starts and ends are marked as points.
+per subject. In the continuous-time panel, small black dots mark observed
+point-format values and exposure-interval starts and ends.
 Legend entries are sorted, with states containing \code{Missing} last.
 }
 \examples{

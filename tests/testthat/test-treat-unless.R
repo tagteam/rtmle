@@ -80,8 +80,7 @@ test_that("treat_unless can be registered without a wrapper", {
         intervene_function = treat_unless(
             contra_indication = "bleeding",
             action = 0
-        ),
-        verbose = FALSE
+        )
     )
 
     evaluated <- rtmle:::evaluate_intervention(
@@ -120,8 +119,7 @@ test_that("numeric and character actions match factor treatment options", {
             intervene_function = treat_unless(
                 contra_indication = "bleeding",
                 action = action
-            ),
-            verbose = FALSE
+            )
         )
 
         evaluated <- rtmle:::evaluate_intervention(

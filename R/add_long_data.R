@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 25 2024 (11:24)
 ## Version:
-## Last-Updated: Dec  3 2026 (10:43) 
+## Last-Updated: Dec 14 2026 (19:47) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 86
+##     Update #: 90
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -20,18 +20,29 @@
 ##' @title Add long-format data
 #' @param x An object of class \code{"rtmle"}, created by
 #'   \code{\link{rtmle_init}}.
-#' @param outcome_data A data frame with the subject identifier named as
-#'   \code{x$names$id} and a column with outcome event times. Only subjects
-#'   who experience an outcome event need rows.
-#' @param censored_data A data frame with subject identifiers and
-#'   end-of-follow-up times for subjects who are censored.
-#' @param competing_data A data frame with subject identifiers and competing
-#'   event times. Only subjects who experience a competing event need rows.
+#' @param outcome_data A data frame with two columns. The first column
+#'   is the subject identifier and needs to be named as \code{x$names$id}.
+#'   The second column is called \code{"date"} and contains outcome event times either as
+#'   calendar dates or as numeric values. Date values are used by \code{discretize_data} to calculate
+#'   durations from a subject specific start of followup date. Numeric values are typically  
+#'   pre-computed durations since a start of followup date.
+#'   Only subjects who experience an outcome event should have rows. In case of multiple rows per
+#'   subject only the first occurrence is stored.
+#' @param censored_data Similar as \code{outcome_data} but with dates and duration indicating
+#'   end-of-followup instead of outcome event. Only subjects who are lost to followup before the outcome/competing revent should have rows.
+#'   In case of multiple rows per
+#'   subject only the first occurrence is stored.
+#' @param competing_data Similar as \code{outcome_data} but with dates and duration indicating
+#'   a competing event instead of an outcome event. Only subjects who experience a competing event should have rows.
+#' In case of multiple rows per
+#'   subject only the first occurrence is stored.
 #' @param timevar_data A named list of data frames for treatment and
 #'   time-varying covariates. Each data frame must contain the subject
-#'   identifier and either a time column or the columns \code{start_date}
-#'   and \code{end_date}. It may also contain a \code{value} column.
-#'   Multiple rows per subject are allowed.
+#'   identifier initialized as \code{x$names$id} and date information: 
+#'   either a single variable called \code{"date"} or two columns called \code{"start_date"} and \code{"end_date"}. 
+#'   The date information is either provided as calendar dates or as pre-computed durations since
+#'   a start of followup date. In addition, the data frame may 
+#'   contain a \code{value} column. No entry, one row, or multiple rows per subject are allowed.
 #' @details For discrete-time analyses, name the time column \code{date}.
 #'   Supply calendar dates or numeric durations since the start of follow-up.
 #'   If an outcome, censoring, or competing-event table contains multiple

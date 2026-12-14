@@ -10,8 +10,7 @@
 \item{object}{A fitted \code{rtmle} object.}
 
 \item{time_horizon}{Optional time horizon used when extracting outcome-model
-coefficients. Defaults to the largest fitted time horizon not exceeding the
-object time grid.}
+coefficients. Defaults to the largest fitted time horizon.}
 
 \item{...}{Not used.}
 }
@@ -26,7 +25,8 @@ A \code{\link[data.table]{data.table}} with columns identifying the
 \description{
 Extracts regression coefficients from fitted nuisance-parameter models in an
 \code{rtmle} object. This method is used by
-\code{\link{plot_model_coefficients}}.
+\code{\link{plot_model_coefficients}}. Usable only
+for \code{rtmle} objects fitted with \code{learn_glm} or \code{learn_glmnet}.
 }
 \examples{
 data(rtmle_object)

@@ -81,8 +81,11 @@ test_that("stored nuisance coefficients retain their terms and fitted horizon", 
     expect_error(plot_model_coefficients(x, times = 12), "No matching time")
     expect_error(plot_model_coefficients(x, time_horizon = 12), "time_horizon")
     expect_error(plot_model_coefficients(x, regime = "absent"), "regime")
+    term_plot <- plot_model_coefficients(x, times = 0L, nodes = "A",
+                                         plot_style = "by_outcome")
+    expect_equal(ggplot2::ggplot_build(term_plot$plot)$layout$layout$terms, "age")
     outcome_plot <- plot_model_coefficients(x, times = 0L, nodes = "A",
-                                            facet_by = "time", color_by = "none",
+                                            facet_by = "time", by_outcome_color_by = "none",
                                             plot_style = "by_outcome")
     expect_equal(outcome_plot$data$beta, 0.5)
     expect_s3_class(outcome_plot$plot$facet, "FacetWrap")
