@@ -65,15 +65,25 @@
 #' @importFrom prodlim prodlim ggprodlim Hist
 #' @export
 plot_adherence <- function(x, regimes = NULL, ...) {
+    time <- risk <- regime <- time_nonadherence <- NULL
     time_unit <- if (is.null(x$time_unit)) "Time" else x$time_unit
     dt_nonadherence <- adherence(x, regimes = regimes)
+    if (!nrow(dt_nonadherence)) stop("No subjects initiated the selected regime(s).")
+    breaks <- if (isTRUE(x$continuous_time)) x$time_grid_scale else x$time_grid
+    if (isTRUE(x$continuous_time) && !any(dt_nonadherence$event_nonadherence == 1L)) {
+        risk <- dt_nonadherence[, list(time = c(0, max(time_nonadherence)), risk = 0), by = "regime"]
+        return(ggplot2::ggplot(risk, ggplot2::aes(x = time, y = risk, colour = regime)) +
+            ggplot2::geom_line() + ggplot2::scale_x_continuous(breaks = breaks, labels = x$time_grid_labels) +
+            ggplot2::scale_y_continuous(limits = c(0, 100)) +
+            ggplot2::labs(x = time_unit, y = "Non-adherence"))
+    }
     fit_nonadherence <- prodlim::prodlim(Hist(time_nonadherence,event_nonadherence)~regime,
                                          data = dt_nonadherence)
     p <- prodlim::ggprodlim(fit_nonadherence,
                             cause = 1,
                             type = "risk",
                             ylim = c(0,100))
-    suppressMessages(p <- p+ggplot2::scale_x_continuous(breaks = x$time_grid, labels = x$time_grid_labels))
+    suppressMessages(p <- p+ggplot2::scale_x_continuous(breaks = breaks, labels = x$time_grid_labels))
     p+ ggplot2::xlab(time_unit)+ ggplot2::ylab("Non-adherence")
 }
 

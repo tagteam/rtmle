@@ -50,18 +50,20 @@ rtmle_fit <- function(d, horizons = 720, marginal = TRUE, exclude = NULL,
                       learner = "learn_oipcw") {
     d <- copy_data(d)
     x <- rtmle::rtmle_init(c(0, horizons), name_id = "id", name_time = "time",
-        name_outcome = "Y", name_competing = "D", name_censoring = "C", continuous_time = TRUE)
+        name_outcome = "Y", name_competing = "D", name_censoring = "C")
     x <- rtmle::add_baseline_data(x, d$baseline_data)
-    x <- rtmle::add_continuous_data(x, event_data = d$timevarying_data,
-        time_covariates = "L", treatment_events = "A", covariate_events = "L")
-    x <- rtmle::prepare_rtmle_data(x)
+    x <- rtmle::add_long_data(x, event_data = d$timevarying_data,
+        time_covariates = "L")
+    x <- rtmle::prepare_rtmle_data(x, continuous_time = TRUE)
     x <- rtmle::regime(x, "Always_A", intervention = 1, treatment_variables = "A")
     x <- rtmle::target(x, "risk", regimes = "Always_A")
     x <- rtmle::model_formula(x, verbose = FALSE)
-    rtmle::run_rtmle(x, learner = learner, propensity_learner = "learn_glm",
-        censoring_learner = list(name = "coxph", fun = "learn_coxph",
-                                 marginal_censoring = marginal,
-                                 marginal_censoring_formula = censoring_formula),
+    rtmle::run_rtmle(x, learner = list(
+                   outcome = learner,
+                   propensity = "learn_glm",
+                   censoring = list(name = "coxph", fun = "learn_coxph",
+                       marginal_censoring = marginal,
+                       marginal_censoring_formula = censoring_formula)),
         time_horizon = seq_along(horizons),
         estimator = "one-step", exclude_latest_covariate = exclude,
         stratify_sequential_regression = stratify,
@@ -133,13 +135,13 @@ for (case in cases) {
                 model_treatment = "learn_glm_logistic", model_hazard = "learn_coxph",
                 exclude_latest_covariate = case$exclude)
             source_info <- source_prepared$info[order(time_horizon)]
-            target_info <- target$continuous_prepared$info[order(time_horizon)]
+            target_info <- target$continuous_data$info[order(time_horizon)]
             if (!identical(as.numeric(source_info$time_horizon), as.numeric(target_info$time_horizon)) ||
                 !identical(as.integer(source_info$last_event), as.integer(target_info$last_event)) ||
                 length(unique(source_info$last_event)) < 2L)
                 stop("Multiple-horizon event cutoffs differ or are not distinct")
             source_nuisance <- source_scores$data
-            target_nuisance <- target$continuous_nuisance$Always_A$data
+            target_nuisance <- target$regimes$Always_A$nuisance_cache$data
             index <- match(source_nuisance$id, target_nuisance$id)
             if (anyNA(index) || anyDuplicated(index) || length(index) != nrow(target_nuisance))
                 stop("Cannot align censoring predictions by subject")
@@ -168,7 +170,7 @@ for (case in cases) {
             source_history <- contICEIPCW::prepare_data(copy_data(d), time_horizons = 720,
                 time_covariates = c("A", "L"), baseline_covariates = c("age", "A_0", "L_0"),
                 marginal_censoring = TRUE)$wide_data
-            target_history <- target$continuous_prepared$wide_data
+            target_history <- target$prepared_data
             index <- match(source_history$id, target_history$id)
             if (anyNA(index) || anyDuplicated(index)) stop("Cannot align prepared histories by ID")
             checked <- treatment_changed <- terminal_changed <- 0L
@@ -210,7 +212,7 @@ for (case in cases) {
         print(tab, row.names = FALSE, digits = 10)
         if (any(!is.finite(tab$difference)) || any(abs(tab$difference) > tolerance)) stop("Estimate/SE/ICE/IPW comparison failed")
         # Align individual influence curves by subject ID, not by assumed row order.
-        ids <- as.character(target$continuous_prepared$wide_data$id)
+        ids <- as.character(target$prepared_data$id)
         for (h in a$time_horizon) {
             source_ic <- source$ic$ic[[match(h, source$ic$time_horizons)]]
             node <- match(h, target$time_grid_scale) - 1L

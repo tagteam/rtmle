@@ -29,8 +29,8 @@ nuisance-parameter models.}
 \item{time_horizon}{Optional selection of time horizon. If \code{NULL},
 \code{max(x$time_grid)} is used.}
 
-\item{regime}{Optional regime selection. If \code{NULL},
-\code{names(x$regimes)[[1]]} is used.}
+\item{regime}{Optional regime selection for continuous-time fits. If \code{NULL},
+all fitted regimes are used.}
 
 \item{times}{Optional time selection. If \code{NULL}, all \code{time_*} elements are used.
 If numeric, values \code{0:K} are translated to names \code{time_0}, \dots.
@@ -87,18 +87,10 @@ numbers of models this may be slow and unreadable; by default labels are
 hidden.}
 }
 \value{
-A list with components:
-\describe{
-  \item{\code{data}}{A data frame in long format with one row per extracted
-  coefficient. Contains at least \code{time}, \code{nth_time}, \code{node},
-  \code{outcome}, \code{term}, \code{beta}, and, for
-  \code{plot_style = "manhattan"}, the ordering variables \code{x_cat} and
-  \code{x_index}.}
-  \item{\code{plot}}{A \code{ggplot} object.}
-  \item{\code{warnings}}{A data frame of model warnings (if present), with
-  columns \code{time}, \code{node}, \code{outcome}, and \code{warning}; or
-  \code{NULL} if no warnings were found.}
-}
+For \code{plot_style = "by_outcome"}, a list with the coefficient
+  table in \code{data} and a ggplot object in \code{plot}. For
+  \code{plot_style = "manhattan"}, the ggplot object. Its data also contain
+  the model labels \code{x_cat} and positions \code{x_index}.
 }
 \description{
 Extracts beta coefficients from nuisance parameter models (stored
@@ -108,10 +100,8 @@ x-axis, or (ii) a single-panel "Manhattan-style" plot in which all coefficients
 from all selected models are shown in one graph.
 }
 \details{
-Coefficients are extracted from \code{$fit} entries assumed to be sparse column
-matrices (dimension \code{p x 1}). Term names are obtained from row names of
-\code{$fit}. If no row names are present, generic names \code{beta_1}, \dots,
-are assigned.
+Coefficients are extracted from model fit summaries. In continuous time,
+time indices count events since baseline.
 
 In \code{plot_style = "manhattan"}, the x-axis represents an ordering of
 distinct model identifiers defined by time, node grouping, node name and model

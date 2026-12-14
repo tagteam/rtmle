@@ -5,44 +5,63 @@ run_rtmle_continuous <- function(x, targets = NULL, learner = NULL,
                                  refit = TRUE, seed = NULL, subsets = NULL,
                                  keep_influence = TRUE, save_fitted_objects = FALSE,
                                  progressbar = 0, verbose = FALSE,
-                                 propensity_learner = if (is.null(learner)) "learn_glm" else learner,
-                                 censoring_learner = "learn_coxph",
-                                 conservative = TRUE, lag = NULL, gbound = NULL,
+                                 conservative = TRUE, weight_truncation = x$tuning_parameters$weight_truncation,
                                  stratify_sequential_regression = FALSE,
                                  intervene_all_sequential_regression = FALSE,
                                  intervention_hook = NULL,
                                  exclude_latest_covariate = NULL,
-                                 event_learner = "learn_coxph",
-                                 grid_learner = learner,
-                                 integration_grid_size = 100L,
                                  minority_threshold = x$tuning_parameters$minority_threshold, ...) {
+    supplied <- list(...)
+    unknown <- setdiff(names(supplied), ".gbound")
+    if (length(unknown) || is.null(names(supplied)) && length(supplied))
+        stop("Unused continuous-time arguments: ", paste(unknown, collapse = ", "))
+    gbound <- supplied[[".gbound"]]
+    learner_names <- c("outcome", "propensity", "censoring", "event", "grid", "integration_grid_size")
+    if (is.null(learner)) learner <- list()
+    if (!is.list(learner) ||
+        (length(learner) && (is.null(names(learner)) ||
+         anyDuplicated(names(learner)) || any(!names(learner) %in% learner_names))))
+        stop("For continuous time, learner must be a named list with entries selected from ",
+             paste(learner_names, collapse = ", "), ".")
+    learners <- learner
+    default_outcome <- if (is.null(learners$outcome)) "learn_oipcw" else learners$outcome
+    defaults <- list(outcome = default_outcome, propensity = "learn_glm", censoring = "learn_coxph",
+                     event = "learn_coxph", grid = default_outcome, integration_grid_size = 100L)
+    learners <- utils::modifyList(defaults, learners, keep.null = TRUE)
+    learners$outcome <- default_outcome
+    integration_grid_size <- learners$integration_grid_size
     if (is.null(minority_threshold)) minority_threshold <- 8
     if (!is.numeric(minority_threshold) || length(minority_threshold) != 1L ||
         !is.finite(minority_threshold) || minority_threshold < 0 ||
         minority_threshold != floor(minority_threshold))
         stop("minority_threshold must be a nonnegative integer.")
     x$tuning_parameters$minority_threshold <- minority_threshold
+    if (!is.null(weight_truncation) &&
+        (!is.numeric(weight_truncation) || length(weight_truncation) != 2L ||
+         any(!is.finite(weight_truncation)) || any(weight_truncation < 0 | weight_truncation > 1) ||
+         weight_truncation[1L] > weight_truncation[2L] || weight_truncation[2L] == 0))
+        stop("weight_truncation must give two ordered probability bounds in [0, 1], with a positive upper bound.")
+    x$tuning_parameters["weight_truncation"] <- list(weight_truncation)
     if (!is.logical(conservative) || length(conservative) != 1L || is.na(conservative))
         stop("conservative must be TRUE or FALSE.")
     if (!is.character(estimator) || length(estimator) != 1L ||
-        !estimator %in% c("tmle", "one-step", "sequential_regression", "g-formula"))
+        !estimator %in% c("tmle", "one-step", "sequential_regression"))
         stop("Continuous estimator must be 'tmle', 'one-step', or 'sequential_regression'.")
-    if (estimator == "g-formula") estimator <- "sequential_regression"
     if (!conservative) {
         if (estimator != "one-step")
             stop("The experimental non-conservative correction requires estimator = 'one-step'.")
-        if (is.null(event_learner))
-            stop("A history-conditional event_learner is required for non-conservative estimation.")
+        if (is.null(learners$event))
+            stop("A history-conditional learner$event is required for non-conservative estimation.")
         if (!is.numeric(integration_grid_size) || length(integration_grid_size) != 1L ||
             !is.finite(integration_grid_size) || integration_grid_size < 2 ||
             integration_grid_size != floor(integration_grid_size))
             stop("integration_grid_size must be an integer of at least 2.")
     }
-    if (length(list(...))) stop("Unused continuous-time arguments: ", paste(names(list(...)), collapse = ", "))
     if (length(subsets)) stop("Continuous-time subset analyses are not yet supported; subset the input data first.")
-    if (is.null(x$continuous_prepared) || is.null(x$models$continuous))
+    prepared <- continuous_prepared_data(x)
+    if (is.null(prepared) || is.null(x$model_formula_options) || !length(x$models))
         stop("Run prepare_rtmle_data and model_formula before run_rtmle.")
-    if (!identical(x$continuous_baseline_snapshot, x$data$baseline_data))
+    if (!identical(prepared$baseline_snapshot, x$data$baseline_data))
         stop("Baseline data changed since preparation; rerun prepare_rtmle_data and model_formula.")
     if (is.null(time_horizon)) time_horizon <- max(x$time_grid)
     if (!is.numeric(time_horizon) || !length(time_horizon) || any(!is.finite(time_horizon)) ||
@@ -56,7 +75,7 @@ run_rtmle_continuous <- function(x, targets = NULL, learner = NULL,
     regimes <- unique(unlist(lapply(x$targets[targets], `[[`, "regimes")))
     if (!all(regimes %in% names(x$regimes))) stop("A requested regime is not defined.")
     if (any(vapply(x$regimes[regimes], function(regime) !isTRUE(regime$dynamic_intervention), logical(1))))
-        continuous_check_static_support(x$continuous_treatment_support, horizon_times)
+        continuous_check_static_support(prepared$treatment_support, horizon_times)
     if (!is.null(intervention_hook) && !is.function(intervention_hook)) stop("intervention_hook must be a function.")
     for (flag in list(refit, keep_influence, save_fitted_objects,
                       stratify_sequential_regression, intervene_all_sequential_regression))
@@ -64,9 +83,8 @@ run_rtmle_continuous <- function(x, targets = NULL, learner = NULL,
     if (intervene_all_sequential_regression &&
         any(vapply(x$regimes[regimes], function(regime) isTRUE(regime$dynamic_intervention), logical(1))))
         stop("intervene_all_sequential_regression is not supported for dynamic continuous-time regimes.")
-    outcome_learner <- if (is.null(learner)) "learn_oipcw" else learner
-    parsed <- continuous_nuisance_learner(outcome_learner)
-    parsed_grid <- if (!conservative && !missing(grid_learner)) continuous_nuisance_learner(grid_learner) else parsed
+    parsed <- continuous_nuisance_learner(learners$outcome)
+    parsed_grid <- if (!conservative) continuous_nuisance_learner(learners$grid)
     for (spec in list(parsed, parsed_grid)) {
         if (any(vapply(spec$learners, is_weighted_ipcw_learner, logical(1)))) {
             stop("Weighted IPCW learners must be specified as a single continuous-time outcome or grid learner.")
@@ -74,24 +92,26 @@ run_rtmle_continuous <- function(x, targets = NULL, learner = NULL,
     }
     weighted_outcome <- is_weighted_ipcw_learner(parsed)
     fit_propensity <- estimator != "sequential_regression"
-    if (fit_propensity && weighted_outcome && missing(propensity_learner)) propensity_learner <- "learn_glm"
-    parsed_propensity <- if (fit_propensity) continuous_nuisance_learner(propensity_learner)
+    if (fit_propensity && is.null(learners$propensity))
+        stop("Specify learner$propensity for TMLE or one-step estimation.")
+    parsed_propensity <- if (fit_propensity) continuous_nuisance_learner(learners$propensity)
     if (is_weighted_ipcw_learner(parsed_propensity)) stop("Weighted IPCW learners are outcome learners.")
-    prepared <- data.table::copy(x$continuous_prepared)
-    model_options <- x$models$continuous
+    model_options <- x$model_formula_options
+    lag <- model_options$lag
     # Cache only nuisance fits, which do not depend on the outcome learner.
     specification <- list(propensity = parsed_propensity,
-                           censoring = if (!is.null(censoring_learner)) continuous_censoring_specification(censoring_learner),
+                           censoring = continuous_censoring_specification(learners$censoring, model_options),
                            lag = lag, gbound = if (fit_propensity) gbound, model_options = model_options,
                            exclude_latest_covariate = if (fit_propensity) exclude_latest_covariate,
                            seed = seed, save_fitted_objects = save_fitted_objects)
-    if (!conservative) specification$event_learner <- continuous_nuisance_learner(event_learner)
+    if (!conservative) specification$event_learner <- continuous_nuisance_learner(learners$event)
     if (weighted_outcome || !conservative) specification$keep_censoring_prediction_models <- TRUE
     # Changing the outcome analysis invalidates results, but can leave the
     # nuisance fits reusable. Changing their specification invalidates both.
     analysis_specification <- list(nuisance = specification, learner = parsed,
                                     estimator = estimator,
                                     minority_threshold = minority_threshold,
+                                    weight_truncation = weight_truncation,
                                     stratify = stratify_sequential_regression,
                                     intervene_all = intervene_all_sequential_regression,
                                     intervention_hook = intervention_hook)
@@ -105,38 +125,63 @@ run_rtmle_continuous <- function(x, targets = NULL, learner = NULL,
         message("The continuous-time RTMLE implementation is experimental for the feature(s) ",
                 paste(experimental, collapse = ", "), ".")
     }
-    if (!identical(analysis_specification, x$continuous_analysis_specification)) {
+    previous <- x$analysis_specification
+    if (!identical(analysis_specification, previous)) {
         x$estimate <- x$IC <- x$sequential_outcome_regression <- NULL
         x$run_time_horizons <- NULL
+        for (block in grep("^time_", names(x$models), value = TRUE)) {
+            x$models[[block]]$outcome <- lapply(x$models[[block]]$outcome, function(model) {
+                model$fit <- NULL
+                model
+            })
+        }
+        for (name in names(x$regimes)) x$regimes[[name]]$cumulative_intervention_probs <- NULL
     }
-    if (refit || !identical(specification, x$continuous_nuisance_specification)) x$continuous_nuisance <- NULL
+    if (!identical(specification, previous$nuisance)) {
+        for (name in names(x$regimes)) x$regimes[[name]]$nuisance_cache <- NULL
+        censoring <- specification$censoring
+        shared_model <- if (isTRUE(censoring$time_varying)) "time_varying" else if (isTRUE(censoring$marginal)) "marginal"
+        template <- if (!is.null(shared_model)) x$models$censoring[[shared_model]]
+        x$models$censoring <- NULL
+        if (!is.null(template))
+            x$models$censoring[[shared_model]] <- template[c("formula", "input_formula")]
+        for (block in grep("^time_", names(x$models), value = TRUE)) {
+            for (name in intersect(names(x$models[[block]]), names(x$regimes))) {
+                x$models[[block]][[name]] <- lapply(x$models[[block]][[name]], function(model) {
+                    model[c("fit", "fit_summary", "fitted_formula")] <- NULL
+                    model
+                })
+            }
+        }
+    }
     results <- list()
     diagnostics <- list()
     for (regime_name in regimes) {
         regime <- x$regimes[[regime_name]]
-        regime$continuous_baseline_covariates <- x$continuous_prepared$baseline_covariates
-        regime$continuous_time_covariates <- x$continuous_prepared$time_covariates
+        regime$continuous_baseline_covariates <- prepared$baseline_covariates
+        regime$continuous_time_covariates <- prepared$time_covariates
         a <- regime$static_intervention
-        if (is.null(x$continuous_nuisance[[regime_name]])) {
-            x$continuous_nuisance[[regime_name]] <- continuous_propensity(
-                prepared, learner = if (fit_propensity) propensity_learner,
-                censoring_learner = censoring_learner, lag = lag, static_intervention = a,
+        if (refit || is.null(regime$nuisance_cache)) {
+            nuisance <- continuous_propensity(
+                prepared, learner = if (fit_propensity) learners$propensity,
+                censoring_learner = learners$censoring, lag = lag, static_intervention = a,
                 exclude_latest_covariate = specification$exclude_latest_covariate,
                 gbound = specification$gbound, seed = seed, save_fitted_objects = save_fitted_objects,
                 regime = regime, model_options = model_options,
-                event_learner = if (!conservative) event_learner,
-                keep_censoring_prediction_models = weighted_outcome)
-            if (!save_fitted_objects) {
-                x$continuous_nuisance[[regime_name]]$marginal_censoring_fit <- NULL
-                x$continuous_nuisance[[regime_name]]$models$censoring <- lapply(
-                    x$continuous_nuisance[[regime_name]]$models$censoring,
-                    function(model) { model$fit <- NULL; model })
-            }
+                event_learner = if (!conservative) learners$event,
+                keep_censoring_prediction_models = weighted_outcome,
+                model_formulas = x$models, regime_name = regime_name)
+            x <- continuous_store_nuisance_models(x, nuisance$models, regime_name, save_fitted_objects)
+            for (model in nuisance$models$treatment)
+                nuisance$diagnostics <- continuous_merge_diagnostics(nuisance$diagnostics, model$diagnostics)
+            cache <- nuisance
+            cache$models <- cache$prepared_data_object <- cache$marginal_censoring_fit <- NULL
+            x$regimes[[regime_name]]$nuisance_cache <- cache
+        } else {
+            nuisance <- regime$nuisance_cache
+            nuisance$prepared_data_object <- prepared
         }
-        nuisance <- x$continuous_nuisance[[regime_name]]
         diagnostics <- continuous_merge_diagnostics(diagnostics, nuisance$diagnostics)
-        for (model in nuisance$models$treatment)
-            diagnostics <- continuous_merge_diagnostics(diagnostics, model$diagnostics)
         # Nuisance models are shared across horizons for the same regime.
         for (node in time_horizon) {
             th <- x$time_grid_scale[node + 1L]
@@ -149,7 +194,22 @@ run_rtmle_continuous <- function(x, targets = NULL, learner = NULL,
                 stratify_sequential_regression, intervene_all_sequential_regression,
                 intervention_hook, save_fitted_objects, regime,
                 model_options = model_options, q_grid = grid,
-                grid_learner = parsed_grid, minority_threshold = minority_threshold)
+                grid_learner = parsed_grid, minority_threshold = minority_threshold,
+                weight_truncation = weight_truncation, model_formulas = x$models, keep_weights = TRUE)
+            if (fit_propensity) {
+                probability <- fitted$weights
+                active <- probability > 0
+                probability[active] <- 1 / probability[active]
+                probability[!active] <- NA_real_
+                x$regimes[[regime_name]]$cumulative_intervention_probs[[paste0("time_horizon_", node)]] <- probability
+            }
+            outcome_name <- model_options$node_names$outcome
+            if (!length(outcome_name)) outcome_name <- "Y"
+            for (event in names(fitted$models)) {
+                k <- as.integer(sub("^event_", "", event))
+                x$models[[paste0("time_", k - 1L)]]$outcome[[paste0(outcome_name, "_", k)]]$
+                    fit[[regime_name]][[paste0("sequence_time_", node)]] <- fitted$models[[event]]
+            }
             if (!is.null(grid)) {
                 phi_c <- withr::with_preserve_seed(
                     continuous_censoring_correction(nuisance, th, grid, fitted$q_grid, fitted$weights))
@@ -186,9 +246,10 @@ run_rtmle_continuous <- function(x, targets = NULL, learner = NULL,
     data.table::setkeyv(new_results, c("Target", "Regime", "Target_parameter", "Time_horizon", "Estimator"))
     x$estimate$Main_analysis <- new_results
     x$learner <- parsed
-    x$unparsed_learner <- outcome_learner
-    x$continuous_nuisance_specification <- specification
-    x$continuous_analysis_specification <- analysis_specification
+    x$unparsed_learner <- learner
+    x$analysis_specification <- analysis_specification
+    x$tuning_parameters$conservative <- conservative
+    x$tuning_parameters$integration_grid_size <- if (!conservative) integration_grid_size
     x$run_time_horizons <- sort(unique(c(x$run_time_horizons, time_horizon)))
     x$save_fitted_objects <- save_fitted_objects
     x$diagnostics <- diagnostics

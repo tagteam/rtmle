@@ -20,7 +20,7 @@ continuous_regime <- function(x, name, intervention, treatment_variables) {
                               intervention_table = data.table::data.table(time_node = 0, variable = "A_0", value = as.character(intervention)))
     x$names$treatment_options <- list(A = c("0", "1"))
     x$estimate <- x$IC <- NULL
-    x$continuous_nuisance[[name]] <- NULL
+    x <- clear_rtmle_fit(x)
     x$sequential_outcome_regression <- x$run_time_horizons <- NULL
     x
 }

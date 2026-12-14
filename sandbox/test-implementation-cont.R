@@ -13,12 +13,10 @@ d <- simulate_continuous_time_data(
 )
 
 x <- rtmle_init(time_grid = c(0, 180, 720), name_id = "id", name_time = "time",
-                name_outcome = "Y", name_competing = "D", name_censoring = "C",
-                continuous_time = TRUE)
+                name_outcome = "Y", name_competing = "D", name_censoring = "C")
 x <- add_baseline_data(x, d$baseline_data)
-x <- add_continuous_data(x, event_data = d$timevarying_data, time_covariates = "L",
-                         treatment_events = "A", covariate_events = "L")
-x <- prepare_rtmle_data(x)
+x <- add_long_data(x, event_data = d$timevarying_data, time_covariates = "L")
+x <- prepare_rtmle_data(x, continuous_time = TRUE)
 x <- regime(x, "Always_A", intervention = 1, treatment_variables = "A")
 x <- regime(x, "Never_A", intervention = 0, treatment_variables = "A")
 x <- target(x, "risk", regimes = c("Always_A", "Never_A"))
@@ -31,15 +29,21 @@ x <- model_formula(x, verbose = FALSE)
 cox_marginal <- list(name = "cox_baseline", fun = "learn_coxph",
                      marginal_censoring_formula = ~ age + A_0)
 
-ice_ipcw <- run_rtmle(x, estimator = "g-formula", time_horizon = 1:2,
-                      learner = "learn_oipcw", propensity_learner = "learn_glm",
-                      censoring_learner = cox_marginal)
+ice_ipcw <- run_rtmle(x, estimator = "sequential_regression", time_horizon = 1:2,
+                      learner = list(
+                          outcome = "learn_oipcw",
+                          propensity = "learn_glm",
+                          censoring = cox_marginal))
 one_step <- run_rtmle(x, estimator = "one-step", time_horizon = 1:2,
-                      learner = "learn_oipcw", propensity_learner = "learn_glm",
-                      censoring_learner = cox_marginal, save_fitted_objects = TRUE)
+                      learner = list(
+                          outcome = "learn_oipcw",
+                          propensity = "learn_glm",
+                          censoring = cox_marginal), save_fitted_objects = TRUE)
 tmle <- run_rtmle(x, estimator = "tmle", time_horizon = 1:2,
-                  learner = "learn_oipcw", propensity_learner = "learn_glm",
-                  censoring_learner = cox_marginal, save_fitted_objects = TRUE)
+                  learner = list(
+                      outcome = "learn_oipcw",
+                      propensity = "learn_glm",
+                      censoring = cox_marginal), save_fitted_objects = TRUE)
 
 ice_ipcw$estimate$Main_analysis
 one_step$estimate$Main_analysis
@@ -53,7 +57,7 @@ q$event_1$epsilon        # targeting update
 q$event_1$fit$coefficients
 
 # Inspect treatment and censoring fits and subject-level influence values.
-nuisance <- tmle$continuous_nuisance$Always_A
+nuisance <- tmle$regimes$Always_A$nuisance_cache
 names(nuisance$models$treatment)
 nuisance$models$treatment$A_0$fit_summary
 summary(nuisance$models$censoring$marginal$fit)
@@ -65,20 +69,24 @@ head(tmle$IC$risk$Always_A$time_horizon_2)
 # Fit a separate Cox model for each event index on time since the prior event.
 cox_gap <- list(name = "cox_gap", fun = "learn_coxph", marginal_censoring = FALSE)
 one_step_gap <- run_rtmle(x, estimator = "one-step", time_horizon = 2,
-                          learner = "learn_oipcw", propensity_learner = "learn_glm",
-                          censoring_learner = cox_gap, save_fitted_objects = TRUE)
-names(one_step_gap$continuous_nuisance$Always_A$models$censoring)
+                          learner = list(
+                              outcome = "learn_oipcw",
+                              propensity = "learn_glm",
+                              censoring = cox_gap), save_fitted_objects = TRUE)
+names(one_step_gap$models$censoring)
 
 # Fit one start-stop Cox model on absolute follow-up time.
 # A and L are the values in force at the start of each interval.
 cox_current <- list(name = "cox_current", fun = "learn_coxph",
                     time_varying = TRUE, censoring_formula = ~ A + L + age)
 one_step_cox <- run_rtmle(x, estimator = "one-step", time_horizon = 2,
-                          learner = "learn_oipcw", propensity_learner = "learn_glm",
-                          censoring_learner = cox_current,
+                          learner = list(
+                              outcome = "learn_oipcw",
+                              propensity = "learn_glm",
+                              censoring = cox_current),
                           save_fitted_objects = TRUE)
 
-cox_model <- one_step_cox$continuous_nuisance$Always_A$models$censoring$time_varying$fit
+cox_model <- one_step_cox$models$censoring$time_varying$fit
 coef(cox_model)
 head(cox_model$y)  # Surv(start, stop, status) used to fit the Cox model
 head(cox_model$x)  # covariates used for those intervals
@@ -94,8 +102,10 @@ lapply(fits, function(fit) {
 weibull_marginal <- list(name = "weibull_baseline", fun = "learn_weibull",
                          marginal_censoring_formula = ~ age + A_0)
 one_step_weibull <- run_rtmle(x, estimator = "one-step", time_horizon = 2,
-                              learner = "learn_oipcw", propensity_learner = "learn_glm",
-                              censoring_learner = weibull_marginal,
+                              learner = list(
+                                  outcome = "learn_oipcw",
+                                  propensity = "learn_glm",
+                                  censoring = weibull_marginal),
                               save_fitted_objects = TRUE)
 one_step_weibull$estimate$Main_analysis
 
@@ -110,17 +120,21 @@ if (requireNamespace("timereg", quietly = TRUE)) {
                               censoring_formula = ~ 0 + factor(A) + prop(age))
 
     one_step_aalen <- run_rtmle(x, estimator = "one-step", time_horizon = 2,
-                                learner = "learn_oipcw", propensity_learner = "learn_glm",
-                                censoring_learner = aalen_current,
+                                learner = list(
+                                    outcome = "learn_oipcw",
+                                    propensity = "learn_glm",
+                                    censoring = aalen_current),
                                 save_fitted_objects = TRUE)
     one_step_cox_aalen <- run_rtmle(x, estimator = "one-step", time_horizon = 2,
-                                    learner = "learn_oipcw", propensity_learner = "learn_glm",
-                                    censoring_learner = cox_aalen_current,
+                                    learner = list(
+                                        outcome = "learn_oipcw",
+                                        propensity = "learn_glm",
+                                        censoring = cox_aalen_current),
                                     save_fitted_objects = TRUE)
 
-    aalen_model <- one_step_aalen$continuous_nuisance$Always_A$models$censoring$time_varying$fit
+    aalen_model <- one_step_aalen$models$censoring$time_varying$fit
     cox_aalen_model <-
-        one_step_cox_aalen$continuous_nuisance$Always_A$models$censoring$time_varying$fit
+        one_step_cox_aalen$models$censoring$time_varying$fit
     print(head(aalen_model$cum))
     print(cox_aalen_model$gamma)
 }
@@ -155,10 +169,14 @@ learn_coxph(censor_formula, censoring_data, later, time_ref = "start",
 # event_learner fits survival to the next non-dropout event given history.
 # ipcw_glm fits IPCW-weighted logistic regressions at the interior grid times.
 one_step_corrected <- run_rtmle(x, estimator = "one-step", time_horizon = 2,
-                                learner = "learn_oipcw", propensity_learner = "learn_glm",
-                                censoring_learner = cox_marginal,
-                                conservative = FALSE, event_learner = "learn_coxph",
-                                grid_learner = "ipcw_glm", integration_grid_size = 20L)
+                                learner = list(
+                                    outcome = "learn_oipcw",
+                                    propensity = "learn_glm",
+                                    censoring = cox_marginal,
+                                    event = "learn_coxph",
+                                    grid = "ipcw_glm",
+                                    integration_grid_size = 20L),
+                                conservative = FALSE)
 subset(one_step$estimate$Main_analysis, Time_horizon == 2)
 one_step_corrected$estimate$Main_analysis
 

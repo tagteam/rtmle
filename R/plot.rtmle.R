@@ -25,7 +25,8 @@
 #'   \code{object$estimate[["Main_analysis"]]}.
 #' @param targets Character vector selecting target labels from the
 #'   \code{Target} column. If \code{NULL}, all stored targets are plotted.
-#' @param xlim Limits for the x-axis.
+#' @param xlim Limits for the x-axis. Continuous-time plots use the original
+#'   time scale for limits, breaks and at-risk positions.
 #' @param ylim Limits for the y-axis.
 #' @param y_breaks Breaks for the y-axis.
 #' @param x_breaks Breaks for the x-axis.
@@ -212,6 +213,11 @@ autoplot.rtmle <- function(object,
         use.names = TRUE,
         fill = TRUE
     )
+    continuous <- isTRUE(object$continuous_time)
+    grid <- if (continuous) object$time_grid_scale else object$time_grid
+    est[["Time_horizon"]] <- grid[est[["Time_horizon"]] + 1L]
+    if (isTRUE(bootstrap_conf_int))
+        bootstrap_est[["Time_horizon"]] <- grid[bootstrap_est[["Time_horizon"]] + 1L]
     # Build ggplot
     p <- ggplot2::ggplot(est, ggplot2::aes(x = Time_horizon,
                                            y = Estimate,
@@ -219,15 +225,22 @@ autoplot.rtmle <- function(object,
                                            fill = Regime,
                                            group = .plot_group))
     if (missing(x_breaks)) {
-        x_breaks <- object$time_grid
+        x_breaks <- grid
     }
     # getting data for numbers at-risk below the graph
     if (missing(position_atrisk)){
         position_atrisk <- x_breaks
     }
-    atrisk <- object$followup[,.N,keyby = last_interval]
-    atrisk[,N := NROW(object$followup)-cumsum(c(0,N[-length(N)]))]
-    atrisk <- atrisk[last_interval%in%position_atrisk]
+    if (continuous) {
+        counts <- vapply(position_atrisk, function(time) {
+            sum(object$followup$time >= time)
+        }, integer(1))
+        atrisk <- data.table::data.table(last_interval = position_atrisk, N = counts)
+    } else {
+        atrisk <- object$followup[,.N,keyby = last_interval]
+        atrisk[,N := NROW(object$followup)-cumsum(c(0,N[-length(N)]))]
+        atrisk <- atrisk[last_interval%in%position_atrisk]
+    }
     if (match("Lower",names(est),nomatch = 0) >0 &&
         ((missing(conf_int) ||
           (length(conf_int)>0 && conf_int != FALSE)))){
@@ -266,7 +279,9 @@ autoplot.rtmle <- function(object,
     ## p <- p+ggplot2::ylim(0,1)
     if (missing(y_breaks)) y_breaks <- seq(ylim[1],ylim[2],abs(ylim[2]-ylim[1])/4)
     p <- p+ggplot2::scale_y_continuous(limits = ylim,breaks = y_breaks,labels = paste0(100*y_breaks,"%"))
-    p <- p+ggplot2::scale_x_continuous(breaks = x_breaks, labels = object$time_grid_labels[x_breaks+1])
+    labels <- object$time_grid_labels[match(x_breaks, grid)]
+    labels[is.na(labels)] <- as.character(x_breaks[is.na(labels)])
+    p <- p+ggplot2::scale_x_continuous(breaks = x_breaks, labels = labels)
     p <- p+ggplot2::coord_cartesian(ylim = ylim,xlim = xlim,clip = 'off')
     # FIXME: this should not be necessary but at some point we want to add the
     #        number of people who actually follow the regime and are at-risk

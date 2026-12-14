@@ -110,6 +110,8 @@ adherence_id_name <- function(x, followup) {
 #'   interval where \code{intervention_match} equals 0 and the first interval
 #'   marked \code{"censored"} in the prepared data. The non-adherence time is
 #'   \code{pmin(last_interval, first_deviation, censored_time, na.rm = TRUE)}.
+#'   In continuous time, the analysis uses the exact time of the first
+#'   deviation or terminal event and follows subjects through the last grid time.
 #'   This is the data collection step used by \code{\link{plot_adherence}}.
 #' @seealso \code{\link{plot_adherence}}, \code{\link{summary_adherence}},
 #'   \code{\link{intervention_match}}, \code{\link{regime}}
@@ -120,6 +122,11 @@ adherence_id_name <- function(x, followup) {
 #' summary(non_adherence)
 #' @export
 adherence <- function(x, regimes = NULL) {
+    if (isTRUE(x$continuous_time)) {
+        x <- continuous_prepare_adherence(x, regimes)
+        regimes <- resolve_adherence_regimes(x, regimes)
+        return(continuous_adherence(x, regimes))
+    }
     regimes <- resolve_adherence_regimes(x, regimes)
 
     followup <- data.table::as.data.table(x$followup)

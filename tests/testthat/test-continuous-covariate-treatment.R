@@ -1,7 +1,7 @@
 # A covariate event may report the current treatment, but cannot assign it.
 covariate_treatment_fixture <- function(baseline_first = TRUE) {
     x <- rtmle_init(c(0, 5), name_id = "id", name_time = "time",
-                    name_outcome = "Y", name_censoring = "C", continuous_time = TRUE)
+                    name_outcome = "Y", name_censoring = "C")
     baseline <- data.frame(id = 1:2, A = c(0, 1), L = c(9, 19))
     events <- data.frame(id = rep(1:2, each = 3), time = rep(c(1, 2, 4), 2),
                          event = rep(c("A", "visit", "Y"), 2),
@@ -12,12 +12,11 @@ covariate_treatment_fixture <- function(baseline_first = TRUE) {
 }
 
 add_covariate_treatment_data <- function(fixture, events = fixture$events) {
-    add_continuous_data(fixture$x, event_data = events, treatment_events = "A",
-                        covariate_events = "visit", time_covariates = "L")
+    add_long_data(fixture$x, event_data = events, time_covariates = "L")
 }
 
 prepare_covariate_treatment_data <- function(x) {
-    prepare_rtmle_data(x, min_events = 0)
+    prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0)
 }
 
 test_that("A observed at covariate events must match the treatment history", {
@@ -35,7 +34,8 @@ test_that("A observed at covariate events must match the treatment history", {
     changed$A[2] <- NA
     expect_no_error(prepare_covariate_treatment_data(add_covariate_treatment_data(fixture, changed)))
     changed$A[2] <- Inf
-    expect_error(add_covariate_treatment_data(fixture, changed), "binary|finite")
+    expect_error(prepare_covariate_treatment_data(add_covariate_treatment_data(fixture, changed)),
+                 "binary|finite")
 })
 
 test_that("baseline can be added after event data and replacement clears old observations", {
@@ -47,31 +47,8 @@ test_that("baseline can be added after event data and replacement clears old obs
     expect_error(prepare_covariate_treatment_data(x), "cannot change at a covariate event")
 
     # Replacing the event table discards observations from the old table.
-    x <- add_continuous_data(x, event_data = fixture$events, treatment_events = "A",
-                             covariate_events = "visit", time_covariates = "L")
+    x <- add_long_data(x, event_data = fixture$events, time_covariates = "L")
     expect_no_error(prepare_covariate_treatment_data(x))
-})
-
-test_that("replacement covariate-event roles discard stale event observations", {
-    fixture <- covariate_treatment_fixture()
-    changed <- fixture$events
-    changed$A[2] <- 0
-    x <- add_covariate_treatment_data(fixture, changed)
-    expect_error(prepare_covariate_treatment_data(x), "cannot change at a covariate event")
-
-    # Subject 1's old L event is removed along with its L observation. Subject
-    # 2's event remains, so its original A observation is still validated.
-    replacement <- data.frame(id = 2, time = 2, value = 21)
-    for (role in list("L", data.frame(id = 2, time = 2))) {
-        revised <- add_continuous_data(x, timevar_data = list(L = replacement),
-                                        covariate_events = role)
-        expect_no_error(prepare_covariate_treatment_data(revised))
-    }
-
-    # Retaining a conflicting event in the new roles must not disable validation.
-    expect_error(prepare_covariate_treatment_data(add_continuous_data(
-        x, covariate_events = data.frame(id = 1:2, time = 2))),
-        "cannot change at a covariate event")
 })
 
 test_that("simultaneous treatment and covariate rows use the treatment assignment", {
@@ -139,10 +116,6 @@ test_that("known pre-baseline treatment cannot change at a covariate event", {
     x <- add_covariate_treatment_data(fixture, events)
     expect_error(prepare_covariate_treatment_data(x),
                  "Treatment A cannot change at a covariate event.*subject 1.*time -1")
-    named_role <- add_continuous_data(x, covariate_events = "L")
-    expect_error(prepare_covariate_treatment_data(named_role),
-                 "Treatment A cannot change at a covariate event.*subject 1.*time -1")
-
     # A recorded before baseline is compared to the preceding treatment,
     # not to A_0, which is explicitly zero for this subject.
     prior_L$A <- 1
@@ -185,11 +158,5 @@ test_that("known pre-baseline treatment cannot change at a covariate event", {
         add_covariate_treatment_data(fixture, events)),
         "Treatment A cannot change at a covariate event.*subject 1.*time -2")
 
-    # A replaced role that removes the old event must not retain its check.
-    prior_L$time <- origin - 1
-    events <- rbind(fixture$events, prior_A, prior_L)
-    x <- add_covariate_treatment_data(fixture, events)
-    visits <- fixture$events[fixture$events$event == "visit", c("id", "time")]
-    x <- add_continuous_data(x, covariate_events = visits)
-    expect_no_error(prepare_covariate_treatment_data(x))
+
 })

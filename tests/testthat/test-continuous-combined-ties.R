@@ -1,7 +1,7 @@
 combined_tie_example <- function() {
     x <- rtmle_init(c(0, 3), name_id = "id", name_time = "time",
                     name_outcome = "Y", name_competing = "D",
-                    name_censoring = "C", continuous_time = TRUE)
+                    name_censoring = "C")
     x <- add_baseline_data(x, data.frame(id = 1:3, A = c(0, 1, 0),
                                          L1 = c(10, 20, 30), L2 = c(100, 200, 300)))
     events <- data.frame(
@@ -15,15 +15,13 @@ combined_tie_example <- function() {
 }
 
 add_combined_ties <- function(fixture, events = fixture$events) {
-    add_continuous_data(fixture$x, event_data = events,
-                        treatment_events = "A", covariate_events = "visit",
-                        time_covariates = c("L1", "L2"))
+    add_long_data(fixture$x, event_data = events, time_covariates = c("L1", "L2"))
 }
 
 test_that("tied treatment and covariate rows form one treatment event", {
     fixture <- combined_tie_example()
     x <- add_combined_ties(fixture)
-    wide <- prepare_rtmle_data(x, min_events = 0)$prepared_data
+    wide <- prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0)$prepared_data
     expect_equal(as.character(wide$event_1), c("A", "A", "L"))
     expect_equal(wide$A_1, c(1, 1, 0))
     expect_equal(wide$L1_1, c(11, 21, 31))
@@ -38,25 +36,25 @@ test_that("same-time nonterminal records must not disagree", {
     fixture <- combined_tie_example()
     duplicate <- fixture$events[1, ]
     duplicate$A <- 0
-    expect_error(add_combined_ties(fixture, rbind(fixture$events, duplicate)),
+    expect_error(prepare_rtmle_data(add_combined_ties(fixture, rbind(fixture$events, duplicate)), continuous_time = TRUE),
                  "Conflicting values for A.*subject 1.*time 1")
 
     # A covariate recorded on both rows of a tied A/visit must agree.
     conflicting <- fixture$events
     conflicting$L1[1] <- 99
-    expect_error(add_combined_ties(fixture, conflicting),
+    expect_error(prepare_rtmle_data(add_combined_ties(fixture, conflicting), continuous_time = TRUE),
                  "Conflicting values for L1.*subject 1.*time 1")
 
     matching <- fixture$events
     matching$L1[1] <- 11
     matching$L2[1] <- 101
-    original <- prepare_rtmle_data(add_combined_ties(fixture), min_events = 0)$prepared_data
-    result <- prepare_rtmle_data(add_combined_ties(fixture, matching), min_events = 0)$prepared_data
+    original <- prepare_rtmle_data(add_combined_ties(fixture), continuous_time = TRUE, min_events = 0)$prepared_data
+    result <- prepare_rtmle_data(add_combined_ties(fixture, matching), continuous_time = TRUE, min_events = 0)$prepared_data
     expect_equal(result, original)
 
     # Repeated identical nonterminal records describe the same observation.
     repeated <- rbind(fixture$events, fixture$events[2, ])
-    result <- prepare_rtmle_data(add_combined_ties(fixture, repeated), min_events = 0)$prepared_data
+    result <- prepare_rtmle_data(add_combined_ties(fixture, repeated), continuous_time = TRUE, min_events = 0)$prepared_data
     expect_equal(result, original)
 })
 
@@ -70,7 +68,7 @@ test_that("a terminal row cannot be tied to another event row", {
             extra$L1 <- 12
             extra$L2 <- 102
         }
-        expect_error(add_combined_ties(fixture, rbind(fixture$events, extra)),
+        expect_error(prepare_rtmle_data(add_combined_ties(fixture, rbind(fixture$events, extra)), continuous_time = TRUE),
                      "terminal event.*subject 1.*time 3")
     }
 })

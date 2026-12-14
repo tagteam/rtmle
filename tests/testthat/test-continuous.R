@@ -3,8 +3,9 @@ test_that("continuous analyses reuse the rtmle pipeline and keep the baseline TM
     constant <- function(character_formula, data, intervened_data, ...) {
         list(predicted_values = rep(0.2, nrow(intervened_data)))
     }
-    x <- run_rtmle(x, learner = list(name = "constant", fun = constant),
-                   propensity_learner = "glm", estimator = "tmle")
+    x <- run_rtmle(x, learner = list(
+                   outcome = list(name = "constant", fun = constant),
+                   propensity = "glm"), estimator = "tmle")
     e <- x$estimate$Main_analysis
     expect_equal(e[Regime == "Always_A", Estimate], 0.5, tolerance = 1e-7)
     expect_equal(e[Regime == "Never_A", Estimate], 0, tolerance = 1e-7)
@@ -19,7 +20,7 @@ test_that("risk plots use original continuous time units", {
     d$timevarying_data$time <- 720
     x <- run_rtmle(continuous_analysis(d, horizons = c(100, 720)), estimator = "one-step")
     p <- ggplot2::autoplot(x)
-    expect_equal(p$scales$get_scales("x")$breaks, c(0, 1, 2))
+    expect_equal(p$scales$get_scales("x")$breaks, c(0, 100, 720))
     expect_equal(p$scales$get_scales("x")$labels, c("0", "100", "720"))
     expect_s3_class(ggplot2::ggplot_build(p), "ggplot_built")
 })
@@ -98,8 +99,7 @@ test_that("outcome learner warnings remain available as diagnostics", {
         warning("Outcome fit did not converge")
         list(predicted_values = rep(0.2, nrow(intervened_data)))
     }
-    x <- run_rtmle(continuous_analysis(), learner = learner,
-                   propensity_learner = "glm", estimator = "one-step", minority_threshold = 0)
+    x <- run_rtmle(continuous_analysis(), learner = list(outcome = learner, propensity = "glm"), estimator = "one-step", minority_threshold = 0)
     expect_true(any(grepl("Outcome fit did not converge", x$diagnostics$learner_warnings$warning)))
 })
 
@@ -109,19 +109,18 @@ test_that("custom identifiers, times and event marks map without collisions", {
     names(d$timevarying_data)[1:2] <- c("person", "date")
     d$timevarying_data$event[d$timevarying_data$event == "Y"] <- "C"
     x <- rtmle_init(c(0, 2), "person", name_time = "date", name_outcome = "C",
-                    name_censoring = "Y", continuous_time = TRUE)
+                    name_censoring = "Y")
     x <- add_baseline_data(x, d$baseline_data)
     events <- d$timevarying_data
-    x <- add_continuous_data(x,
+    x <- add_long_data(x,
         outcome_data = events[events$event == "C", c("person", "date")],
         censored_data = events[events$event == "tauend", c("person", "date", "event")],
         timevar_data = list(A = data.frame(person = integer(), date = numeric(), value = numeric()),
-                             L = data.frame(person = integer(), date = numeric(), value = numeric())),
-        treatment_events = "A", covariate_events = "L")
+                             L = data.frame(person = integer(), date = numeric(), value = numeric())))
     expect_equal(names(d$timevarying_data)[1:2], c("person", "date"))
-    x <- prepare_rtmle_data(x)
-    expect_equal(sum(x$continuous_prepared$wide_data$event_1 == "Y"), 1L)
-    expect_equal(sum(x$continuous_prepared$wide_data$event_1 == "C"), 0L)
+    x <- prepare_rtmle_data(x, continuous_time = TRUE)
+    expect_equal(sum(x$prepared_data$event_1 == "Y"), 1L)
+    expect_equal(sum(x$prepared_data$event_1 == "C"), 0L)
     expect_true("person" %in% names(x$prepared_data))
 })
 

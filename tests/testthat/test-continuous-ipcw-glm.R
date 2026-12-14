@@ -27,17 +27,17 @@ test_that("IPCW GLMs use censoring weights at the horizon and at the grid cutoff
         list(name = "conditional", fun = "learn_coxph", marginal_censoring = FALSE),
         list(name = "shared", fun = "learn_coxph", time_varying = TRUE, censoring_formula = ~ 1)
     )) {
-        conservative <- run_rtmle(x, learner = "ipcw_glm", estimator = "one-step",
-                                  censoring_learner = censoring, time_horizon = 1:2,
+        conservative <- run_rtmle(x, learner = list(outcome = "ipcw_glm", censoring = censoring), estimator = "one-step", time_horizon = 1:2,
                                   save_fitted_objects = TRUE, minority_threshold = 0)
         expect_equal(conservative$estimate$Main_analysis$ICE_IPCW, q)
-        expect_identical(conservative$continuous_nuisance_specification$propensity$fun, "learn_glm")
+        expect_identical(conservative$analysis_specification$nuisance$propensity$fun, "learn_glm")
         glm <- conservative$sequential_outcome_regression$risk$Always_A$time_horizon_1$event_1$fit
         expect_equal(unname(glm$prior.weights), c(1, 0, 1, b, b, b))
 
-        updated <- run_rtmle(conservative, learner = "ipcw_glm", estimator = "one-step",
-                            censoring_learner = censoring, time_horizon = 2, conservative = FALSE,
-                            integration_grid_size = 2L, refit = FALSE)
+        updated <- run_rtmle(conservative, learner = list(
+                   outcome = "ipcw_glm",
+                   censoring = censoring,
+                   integration_grid_size = 2L), estimator = "one-step", time_horizon = 2, conservative = FALSE, refit = FALSE)
         difference <- updated$IC$risk$Always_A$time_horizon_2 -
             conservative$IC$risk$Always_A$time_horizon_2
         # Event survival just before dropout includes the competing event at .75.

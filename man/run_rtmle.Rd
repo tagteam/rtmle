@@ -25,7 +25,8 @@ run_rtmle(
 \code{x$targets} are analyzed.}
 
 \item{learner}{A function, function name, or learner specification used to
-fit nuisance-parameter models. Must be one of:
+fit nuisance-parameter models. In continuous time, supply a named list
+as described below. In discrete time, supply one of the following.
 \itemize{
   \item A single string giving the name of a learner function
     (e.g., \code{"learn_glmnet"}) or the function itself.
@@ -92,66 +93,49 @@ If the learner specification differs from the learner used for a
   objects, diagnostics, and derived intervention probabilities are cleared
   before the new analysis is run.
 
-For continuous-time analyses, initialize with
-\code{rtmle_init(continuous_time = TRUE)} and supply event histories with
-\code{add_continuous_data} which uses the tables accepted by
-\code{add_long_data}. Add baseline variables with \code{add_baseline_data}.
-Continue with \code{prepare_rtmle_data},
-\code{regime}, \code{target}, \code{model_formula}, and this function.
-Entries in \code{time_grid} are expressed in the original time units;
-\code{time_horizon} selects their node indices as in discrete time.
-Static and dynamic interventions on binary treatment \code{A} are
-supported at baseline and at each treatment opportunity. The default is
-\code{conservative = TRUE}. With \code{estimator = "one-step"},
-\code{conservative = FALSE} adds an experimental censoring-martingale
-correction and uses the full efficient influence function.
-The default outcome learner is \code{learn_oipcw}, which fits IPCW
-pseudo-outcomes that may exceed one. Use \code{learner = "ipcw_glm"} for
-a quasi-binomial GLM with the unweighted pseudo-outcome as the response
-and IPCW as observation weights. The default link is logit. For another
-link, use a specification such as
-\code{list(name = "ipcw_probit", fun = "ipcw_glm", link = "probit")}.
-Specify \code{ipcw_glm} as a single outcome or grid learner.
+For continuous-time analyses, supply event histories with
+\code{\link{add_long_data}} and baseline data with \code{\link{add_baseline_data}}.
+Use \code{prepare_rtmle_data(continuous_time = TRUE)}, then define regimes,
+targets and model formulas. The time grid uses the original time units.
+\code{time_horizon} selects a grid index, as in discrete time. Static and
+dynamic interventions on binary treatment \code{A} apply at baseline and
+at each treatment decision.
 
-Continuous-time options passed through \code{...} are:
+The default \code{conservative = TRUE} uses the conservative influence
+function. For \code{estimator = "one-step"}, \code{conservative = FALSE}
+adds the experimental censoring-martingale correction. Set
+\code{weight_truncation = c(lower, upper)} to bound the cumulative
+intervention probabilities before taking their inverse, as in discrete
+time. Bounds apply to the cumulative weights used in the influence
+function and targeting step.
+
+In continuous time, \code{learner} accepts a list with these entries:
+\describe{
+  \item{\code{outcome}}{Learner for the sequential regressions at the
+    analysis horizon. The default \code{"learn_oipcw"} fits IPCW
+    pseudo-outcomes that may exceed one. The single learner
+    \code{"ipcw_glm"} fits a quasi-binomial GLM to the unweighted
+    pseudo-outcome, using IPCW as observation weights.}
+  \item{\code{propensity}}{Treatment learner. Defaults to \code{"learn_glm"}.}
+  \item{\code{censoring}}{Survival learner for censoring. Defaults to
+    \code{"learn_coxph"}. Set \code{marginal_censoring} or
+    \code{time_varying_cox_censoring} in \code{\link{model_formula}}.
+    Specify a custom right-hand side there using \code{censoring_formula}.
+    The pooled model with time-varying covariates supports Cox, Aalen and
+    Cox-Aalen learners. See the continuous-time vignette.}
+  \item{\code{event}}{Survival learner for the time to the next event,
+    used by the non-conservative correction. Defaults to \code{"learn_coxph"}.}
+  \item{\code{grid}}{Sequential regression learner for the integration
+    grid. Defaults to the outcome learner.}
+  \item{\code{integration_grid_size}}{Number of equal subintervals from
+    zero to each horizon for the non-conservative correction. Defaults to
+    100 and must be at least 2.}
+}
+Each learner entry accepts a learner specification. The treatment,
+outcome and grid entries can also use ensembles where supported.
+
+Continuous-time options passed through \code{...} also include:
 \itemize{
-  \item \code{propensity_learner}: a learner specification for treatment.
-    It defaults to the supplied
-    \code{learner}, or \code{"learn_glm"} if \code{learner} is omitted or set
-    to \code{ipcw_glm}.
-  \item \code{censoring_learner}: a single survival learner specification,
-    defaulting to \code{"learn_coxph"}. Include \code{marginal_censoring=TRUE}
-    in the learner list to choose a model depending only on baseline covariates. For a marginal model,
-    \code{marginal_censoring_formula} specifies a
-    one-sided formula. Both model types
-    support \code{"learn_coxph"}, \code{"learn_weibull"}, and custom learners.
-    Marginal learners must have as arguments \code{reuse_fit}, \code{time_variable},
-    and \code{time_ref}, returning interval survival in \code{predicted_values}
-    to use for the IPCW weights. In the procedure, \code{time_ref}
-    denotes a reference time column, which unlike normal IPCW weights is not time zero.
-    Alternatively, set \code{time_varying = TRUE} for a time-varying Cox
-    model. Use \code{learn_coxph}, \code{learn_aalen}, or
-    \code{learn_cox_aalen}, which accept a one-sided
-    \code{censoring_formula}, for example \code{~ A + L + age} for Cox/Aalen
-    or \code{~ L + prop(A) + prop(age)} for Cox-Aalen. The default uses current
-    treatment/covariates and fixed baseline predictors. 
-    The Aalen learners require the \code{timereg} package.
-    See the continuous-time vignette for examples.
-  \item \code{event_learner}: survival learner to learn the survival
-    function for the time to the next event (in the complete data). The default is
-    \code{"learn_coxph"}. 
-  \item \code{grid_learner}: sequential regression learner for grid times
-    for the non-conservative option. 
-    Defaults to the outcome learner used at the analysis horizon. 
-  \item \code{integration_grid_size}: number of equal subintervals from
-    zero to each requested horizon for the non-conservative correction
-    (default 100, minimum 2). Uses additional pseudo-outcome at
-    prior time horizons.
-  \item \code{lag}: number of previous event indices
-    to consider. The baseline covariates are always
-    included.
-  \item \code{gbound}: an optional lower bound in \eqn{(0,1]} for each
-    treatment probability under the regime.
   \item \code{stratify_sequential_regression}: fit sequential regression on adherent histories,
     removing as predictors the previous treatment values.
     (default \code{FALSE}).
@@ -240,11 +224,10 @@ set.seed(34)
 d <- simulate_continuous_time_data(1000, static_intervention_baseline = NULL)
 x <- rtmle_init(c(0, 500), name_id = "id", name_time = "time",
                 name_outcome = "Y", name_competing = "D",
-                name_censoring = "C", continuous_time = TRUE)
+                name_censoring = "C")
 x <- add_baseline_data(x, d$baseline_data)
-x <- add_continuous_data(x, event_data = d$timevarying_data,
-                         treatment_events = "A", covariate_events = "L")
-x <- prepare_rtmle_data(x)
+x <- add_long_data(x, event_data = d$timevarying_data)
+x <- prepare_rtmle_data(x, continuous_time = TRUE, treatment_decision_times = "A")
 x <- regime(x, "Always_A", intervention = 1)
 x <- regime(x, "Never_A", intervention = 0)
 x <- target(x, "Risk", regimes = c("Always_A", "Never_A"))
@@ -259,7 +242,7 @@ summary(x)
   \code{\link{superlearn}}, \code{\link{summary.rtmle}},
   \code{\link{subset.rtmle}}, \code{\link{stratify.rtmle}}
 
-\code{\link{add_continuous_data}}, \code{\link{learn_oipcw}}, \code{\link{learn_ipcw_glm}},
+\code{\link{add_long_data}}, \code{\link{learn_oipcw}}, \code{\link{learn_ipcw_glm}},
   \code{\link{learn_coxph}}
 }
 \author{

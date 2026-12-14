@@ -88,7 +88,7 @@ treatment opportunities, covariate updates, censoring, an outcome, and a
 competing event. Waiting times follow exponential proportional-hazard
 models, except regularly scheduled treatment opportunities. The output
 can be separated into the outcome, censoring, competing-risk and covariate
-tables accepted by \code{add_continuous_data}; baseline data are added with
+tables accepted by \code{add_long_data}; baseline data are added with
 \code{add_baseline_data}.
 }
 \examples{

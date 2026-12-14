@@ -11,12 +11,13 @@ test_that("the non-conservative update adds each subject's censoring contributio
         list(predicted_values = rep(mean(data$rtmle_outcome), nrow(intervened_data)))
     }
     fit <- function(x, conservative, time_horizon, grid = 4L) {
-        run_rtmle(x, estimator = "one-step", propensity_learner = "glm",
-                  learner = list(name = "horizon_mean", fun = fit_mean, regression = "horizon"),
-                  grid_learner = list(name = "grid_mean", fun = fit_mean, regression = "grid"),
-                  censoring_learner = list(name = "cox", fun = "learn_coxph",
-                                           marginal_censoring_formula = ~ 1),
-                  conservative = conservative, integration_grid_size = grid,
+        run_rtmle(x, estimator = "one-step", conservative = conservative,
+                  learner = list(outcome = list(name = "horizon_mean", fun = fit_mean, regression = "horizon"),
+                                 propensity = "glm",
+                                 grid = list(name = "grid_mean", fun = fit_mean, regression = "grid"),
+                                 censoring = list(name = "cox", fun = "learn_coxph",
+                                                  marginal_censoring_formula = ~ 1),
+                                 integration_grid_size = grid),
                   time_horizon = time_horizon, refit = FALSE, minority_threshold = 0)
     }
     initial <- fit(x, TRUE, 1:2)
@@ -56,14 +57,14 @@ test_that("administrative follow-up without dropout gives zero censoring correct
     x <- continuous_analysis()
     original <- run_rtmle(x, estimator = "one-step")
     updated <- run_rtmle(x, estimator = "one-step", conservative = FALSE,
-                         integration_grid_size = 4L)
+                         learner = list(integration_grid_size = 4L))
     expect_equal(updated$estimate, original$estimate)
     expect_equal(updated$IC, original$IC)
     expect_error(run_rtmle(x, estimator = "one-step", conservative = FALSE,
-                           integration_grid_size = 1), "integration_grid_size")
+                           learner = list(integration_grid_size = 1)), "integration_grid_size")
     expect_error(run_rtmle(x, estimator = "one-step", conservative = FALSE,
-                           event_learner = list(name = "cox", fun = "learn_coxph",
-                                                marginal_censoring = TRUE)),
+                           learner = list(event = list(name = "cox", fun = "learn_coxph",
+                                                       marginal_censoring = TRUE))),
                  "marginal|conditional")
 })
 

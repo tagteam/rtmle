@@ -36,8 +36,31 @@ print.rtmle <- function(x, ...) {
         cat("\nContinuous-time ICE-IPCW analysis\n")
         cat("Subjects:", NROW(x$prepared_data), "\n")
         cat("Time horizons:", paste(x$time_grid_scale[-1], collapse = ", "), "\n")
-        cat("Regimes:", paste(names(x$regimes), collapse = ", "), "\n")
-        if (length(x$estimate)) print(summary(x))
+        if (is.null(x$continuous_data)) {
+            cat("TODO: Prepare the continuous-time data with prepare_rtmle_data().\n")
+        }
+        if (length(x$regimes)) {
+            cat("Regimes:", paste(names(x$regimes), collapse = ", "), "\n")
+        } else {
+            cat("TODO: Define the treatment regimes with regime().\n")
+        }
+        if (length(x$targets)) {
+            for (name in names(x$targets)) {
+                cat("Target: ", name, " [", paste(x$targets[[name]]$regimes, collapse = ", "), "]\n",
+                    sep = "")
+            }
+        } else {
+            cat("TODO: Define the target parameters with target().\n")
+        }
+        if (is.null(x$model_formula_options) || !length(x$models)) {
+            cat("TODO: Set up the nuisance-model formulas with model_formula().\n")
+        }
+        if (length(x$estimate$Main_analysis)) {
+            cat("\nResults:\n")
+            print(summary(x))
+        } else {
+            cat("TODO: Estimate the target parameters with run_rtmle().\n")
+        }
         return(invisible(x))
     }
     format_index <- function(x, max_show = 5) {

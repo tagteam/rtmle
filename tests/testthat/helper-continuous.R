@@ -14,12 +14,11 @@ continuous_add_example_events <- function(x, data) {
         data.table::set(out, j = "value", value = events[[variable]][events$event == mark])
         out
     }
-    add_continuous_data(x,
+    add_long_data(x,
         outcome_data = events[events$event == "Y", c("id", "time"), with = FALSE],
         competing_data = events[events$event == "D", c("id", "time"), with = FALSE],
         censored_data = events[events$event %in% c("C", "tauend"), c("id", "time", "event"), with = FALSE],
-        timevar_data = list(A = point_data("A", "A"), L = point_data("L", "L")),
-        treatment_events = "A", covariate_events = "L")
+        timevar_data = list(A = point_data("A", "A"), L = point_data("L", "L")))
 }
 
 continuous_add_example_data <- function(x, data) {
@@ -31,9 +30,9 @@ continuous_analysis <- function(data = continuous_example(), horizons = 2,
                                 regimes = c("Always_A", "Never_A"), ...) {
     x <- rtmle_init(c(0, horizons), name_id = "id", name_time = "time",
                     name_outcome = "Y", name_competing = "D",
-                    name_censoring = "C", continuous_time = TRUE)
+                    name_censoring = "C")
     x <- continuous_add_example_data(x, data)
-    x <- prepare_rtmle_data(x, ...)
+    x <- prepare_rtmle_data(x, ..., continuous_time = TRUE)
     x <- regime(x, "Always_A", intervention = 1, treatment_variables = "A")
     x <- regime(x, "Never_A", intervention = 0, treatment_variables = "A")
     x <- target(x, "risk", regimes = regimes)

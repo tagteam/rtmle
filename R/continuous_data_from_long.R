@@ -1,6 +1,6 @@
 # Merge the same separate data streams accepted by add_long_data, retaining
 # their observed times rather than mapping them onto discrete intervals.
-continuous_data_from_long <- function(x) {
+continuous_data_from_long <- function(x, carry_forward_treatment = FALSE) {
     id <- time <- event <- priority <- value <- NULL
     baseline <- x$data$baseline_data
     if (!is.data.frame(baseline) || !nrow(baseline))
@@ -15,7 +15,7 @@ continuous_data_from_long <- function(x) {
     data.table::setnames(baseline, id_name, "id")
     streams <- x$long_data$timevar_data
     if (is.null(streams)) streams <- list()
-    continuous_validate_treatment_data(streams$A, x$continuous_carry_forward_treatment)
+    continuous_validate_treatment_data(streams$A, carry_forward_treatment)
     interval_treatment <- isTRUE(attr(streams$A, "continuous_interval"))
     if (is.list(streams) && !is.data.frame(streams) && !"A" %in% names(streams) &&
         any(c("A", "A_0") %in% names(baseline))) {
@@ -155,18 +155,16 @@ continuous_data_from_long <- function(x) {
     terminal_records <- data.table::rbindlist(list(terminal_records, inferred), use.names = TRUE)
 
     roles <- x$continuous_event_roles
-    if (!is.list(roles) || !all(c("treatment", "covariate") %in% names(roles)))
-        stop("Declare treatment_events and covariate_events explicitly; use NULL for no covariate events.")
+    if (is.null(roles)) roles <- list(treatment = "A")
     continuous_validate_treatment_events(roles$treatment, allow_time_table = TRUE)
     interval_variables <- variables[vapply(streams, function(frame) isTRUE(attr(frame, "continuous_interval")), logical(1))]
     interval_variables <- union(interval_variables, x$continuous_interval_variables)
     role_times <- function(role, label) {
-        if (is.null(role)) return(data.table::data.table(id = baseline$id[0], time = numeric()))
+        if (!length(role)) return(data.table::data.table(id = baseline$id[0], time = numeric()))
         if (is.character(role)) {
             if (!length(role) || anyNA(role) || anyDuplicated(role) || !all(role %in% variables))
                 stop(label, " must name distinct tables with one row per event time.")
-            blocked_intervals <- if (label == "treatment_events") setdiff(interval_variables, "A") else interval_variables
-            if (any(role %in% blocked_intervals))
+            if (any(role %in% setdiff(interval_variables, "A")))
                 stop(label, " cannot use interval boundaries as opportunities; supply explicit event times.")
             times <- data.table::rbindlist(lapply(role, function(variable) {
                 points <- updates[[variable]][, list(id, time)]
@@ -179,31 +177,33 @@ continuous_data_from_long <- function(x) {
         }
         unique(times[time > 0])
     }
-    treatment_times <- role_times(roles$treatment, "treatment_events")
-    covariate_times <- role_times(roles$covariate, "covariate_events")
-    event_times <- unique(data.table::rbindlist(list(treatment_times, covariate_times)))
+    treatment_times <- role_times(roles$treatment, "treatment_decision_times")
+    registrations <- data.table::rbindlist(lapply(variables, function(variable) {
+        records <- updates[[variable]][time > 0 & time < terminal$time[match(id, terminal$id)], list(id, time)]
+        data.table::set(records, j = "registration", value = rep(variable, nrow(records)))
+        records
+    }))
+    if (!is.null(roles$covariate)) {
+        covariate_times <- normalize(roles$covariate, "covariate event times")[time > 0, list(id, time)]
+        event_times <- unique(data.table::rbindlist(list(treatment_times, covariate_times)))
+    } else {
+        covariate_times <- unique(registrations[, list(id, time)])
+        event_times <- treatment_times
+    }
     tied <- terminal_records[event_times, on = c("id", "time"), nomatch = 0L]
     if (nrow(tied)) terminal_tie_error(tied)
-    if (!isTRUE(x$continuous_carry_forward_treatment)) {
+    if (!isTRUE(carry_forward_treatment)) {
         relevant_times <- treatment_times[time < terminal$time[match(id, terminal$id)]]
         if (nrow(relevant_times) &&
             anyNA(updates$A[relevant_times, on = c("id", "time"), which = TRUE]))
             stop("Treatment A must have an observed value at every treatment opportunity.")
     }
-    # Covariates can also be measured at a terminal event without creating
-    # an additional covariate-event row in the merged history.
-    measurement_times <- unique(data.table::rbindlist(list(
-        treatment_times, covariate_times, terminal[, list(id, time)])))
     histories <- list()
     for (variable in variables) {
         points <- updates[[variable]][time > 0]
         endpoints <- terminal$time[match(points$id, terminal$id)]
         # The terminal event precedes any simultaneous treatment decision.
         points <- if (variable == "A") points[time < endpoints] else points[time <= endpoints]
-        if (!variable %in% interval_variables && nrow(points) &&
-            anyNA(measurement_times[points, on = c("id", "time"), which = TRUE]))
-            stop("Undeclared measurement events in ", variable,
-                 "; every observation must occur at a treatment, covariate, or terminal event time.")
         initial <- if (variable == "A" && interval_treatment) {
             updates$A[time == 0]
         } else {
@@ -238,7 +238,8 @@ continuous_data_from_long <- function(x) {
     }
     data <- list(baseline_data = baseline, timevarying_data = schedule)
     if (interval_treatment) data$initial_treatment <- histories$A[time == 0, list(id, value)]
-    list(data = data,
-         time_covariates = variables,
-         baseline_covariates = setdiff(names(baseline), "id"))
+    result <- list(data = data, time_covariates = variables,
+                   baseline_covariates = setdiff(names(baseline), "id"))
+    attr(result, "registrations") <- registrations
+    result
 }

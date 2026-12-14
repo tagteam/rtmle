@@ -5,7 +5,8 @@ continuous_propensity <- function(prepared_data, learner = "learn_glm",
                                   gbound = NULL, seed = NULL,
                                   save_fitted_objects = FALSE,
                                   regime = NULL, model_options = NULL, event_learner = NULL,
-                                  keep_censoring_prediction_models = FALSE) {
+                                  keep_censoring_prediction_models = FALSE,
+                                  model_formulas = NULL, regime_name = NULL) {
     if (!is.list(prepared_data) || is.null(prepared_data$wide_data) ||
         is.null(prepared_data$info)) stop("prepared_data must come from prepare_continuous_data.")
     if (length(static_intervention) != 1L || is.na(static_intervention) ||
@@ -20,6 +21,7 @@ continuous_propensity <- function(prepared_data, learner = "learn_glm",
         if (is.null(regime$continuous_time_covariates))
             regime$continuous_time_covariates <- prepared_data$time_covariates
     }
+    if (is.null(regime_name)) regime_name <- ""
     data <- data.table::copy(prepared_data$wide_data)
     info <- prepared_data$info
     treatment_learner <- if (!is.null(learner)) continuous_nuisance_learner(learner)
@@ -29,7 +31,7 @@ continuous_propensity <- function(prepared_data, learner = "learn_glm",
     learner_warnings <- NULL
     censoring_name <- model_options$node_names$censoring
     if (is.null(censoring_name) || !length(censoring_name)) censoring_name <- "C"
-    censoring <- continuous_censoring_specification(censoring_learner)
+    censoring <- continuous_censoring_specification(censoring_learner, model_options)
     event_model <- if (!is.null(event_learner)) continuous_event_specification(event_learner)
     needs_grid <- !is.null(event_model) && has_censoring
     needs_cutoff <- has_censoring && (needs_grid || keep_censoring_prediction_models)
@@ -50,8 +52,11 @@ continuous_propensity <- function(prepared_data, learner = "learn_glm",
     }
     shared_censoring <- NULL
     if (has_censoring && censoring$time_varying) {
-        shared_censoring <- continuous_fit_censoring(prepared_data, censoring, model_options, call_hazard)
-        models$censoring$time_varying <- shared_censoring$fitted
+        template <- model_formulas$censoring$time_varying
+        formula <- if (identical(template$input_formula, censoring$current_formula)) template$formula
+        shared_censoring <- continuous_fit_censoring(prepared_data, censoring, model_options, call_hazard, formula)
+        models$censoring$time_varying <- c(list(formula = shared_censoring$formula,
+            input_formula = censoring$current_formula), shared_censoring$fitted)
         if (needs_cutoff) cutoff_models$shared <- shared_censoring
     }
     # A marginal model is fitted once using baseline predictors. Its saved fit
@@ -59,59 +64,17 @@ continuous_propensity <- function(prepared_data, learner = "learn_glm",
     # Conditional models, in contrast, are fitted separately at each interval.
     if (has_censoring && censoring$marginal) {
         training <- prepared_data$data_marginal_censoring
-        censoring_nodes <- paste0(censoring_name, "_", seq_len(max(info$last_event)))
-        if (!is.null(censoring$formula)) {
-            # The optional formula can contain terms such as strata(group),
-            # which must remain formula terms rather than quoted column names.
-            custom_formula <- paste('survival::Surv(time, event == "C")', censoring$formula)
-            # Resolve `.` against the survival formula and its training data;
-            # terms() stores offsets separately from its ordinary term labels.
-            rhs_terms <- stats::terms(stats::as.formula(custom_formula),
-                                      data = training, keep.order = TRUE)
-            offsets <- attr(rhs_terms, "offset")
-            variables <- attr(rhs_terms, "variables")
-            offset_terms <- vapply(offsets, function(i) {
-                paste(deparse(variables[[i + 1L]]), collapse = " ")
-            }, character(1))
-            rhs <- c(attr(rhs_terms, "term.labels"), offset_terms)
-            intercept <- attr(rhs_terms, "intercept")
-            available <- union(prepared_data$baseline_covariates, rhs)
-            all_names <- union(names(training), rhs)
-            by_node <- lapply(censoring_nodes, function(node) {
-                continuous_apply_model_rules(rhs, available, all_names,
-                                             model_options, node, prepared_data$time_covariates)
-            })
-        } else {
-            by_node <- lapply(censoring_nodes, function(node) {
-                continuous_history(training, prepared_data$time_covariates,
-                                   prepared_data$baseline_covariates,
-                                   "marginal", k = 1L, model_options = model_options,
-                                   outcome_name = node)
-            })
-        }
-        # A marginal model is fitted once, so it cannot obey conflicting
-        # specifications for different censoring nodes.
-        if (any(!vapply(by_node, function(terms) setequal(terms, by_node[[1L]]), logical(1))))
-            stop("Censoring rules select different predictors across event indices, but a marginal censoring model is shared. Use consistent rules or a conditional censoring model.")
-        covariates <- by_node[[1L]]
-        if (!is.null(censoring$formula)) {
-            if (setequal(covariates, rhs)) {
-                # Preserve the user's exact formula, including its dot and
-                # offset expressions, if no model rule changed the terms.
-                formula <- custom_formula
-            } else {
-                if (!intercept) covariates <- c("0", covariates)
-                rhs <- if (length(covariates)) paste(covariates, collapse = " + ") else "1"
-                formula <- paste('survival::Surv(time, event == "C") ~', rhs)
-            }
-        } else formula <- continuous_nuisance_formula('survival::Surv(time, event == "C")', covariates)
+        template <- model_formulas$censoring$marginal
+        formula <- if (identical(template$input_formula, censoring$formula)) template$formula
+        if (is.null(formula))
+            formula <- continuous_marginal_censoring_formula(prepared_data, censoring$formula, model_options)
         marginal_fit <- call_hazard(c(list(character_formula = formula, data = training,
                                            intervened_data = training, time_variable = "time",
                                            time_ref = NULL, save_fitted_objects = TRUE),
                                       hazard_learner$args))
         continuous_nuisance_predictions(marginal_fit, nrow(training), "Censoring", TRUE)
         marginal_formula <- formula
-        models$censoring$marginal <- marginal_fit
+        models$censoring$marginal <- c(list(formula = formula, input_formula = censoring$formula), marginal_fit)
         if (needs_cutoff) cutoff_models$marginal <- list(fit = marginal_fit, formula = formula)
     }
 
@@ -148,7 +111,9 @@ continuous_propensity <- function(prepared_data, learner = "learn_glm",
                 probabilities <- continuous_nuisance_predictions(predicted, length(rows), "Censoring", TRUE)
             } else {
                 prediction <- continuous_gap_history(prediction, k, endpoint)
-                covariates <- continuous_history(prediction, prepared_data$time_covariates,
+                template <- model_formulas[[paste0("time_", k - 1L)]]$censoring[[paste0(censoring_name, "_", k)]]$formula
+                covariates <- if (!is.null(template)) continuous_formula_predictors(template, prediction) else
+                    continuous_history(prediction, prepared_data$time_covariates,
                                                   prepared_data$baseline_covariates, "hazard", lag, k,
                                                   model_options = model_options,
                                                   outcome_name = paste0(censoring_name, "_", k))
@@ -158,7 +123,7 @@ continuous_propensity <- function(prepared_data, learner = "learn_glm",
                     intervened_data = prediction, time_variable = endpoint, time_ref = NULL,
                     save_fitted_objects = TRUE), hazard_learner$args))
                 probabilities <- continuous_nuisance_predictions(fitted, nrow(prediction), "Censoring", TRUE)
-                models$censoring[[column]] <- fitted
+                models$censoring[[column]] <- c(list(formula = formula), fitted)
                 if (needs_cutoff && (k < last_event || pooled_column))
                     cutoff_models$conditional[[endpoint]] <- list(formula = formula, fit = fitted,
                                                                    training = prediction, rows = rows)
@@ -219,9 +184,11 @@ continuous_propensity <- function(prepared_data, learner = "learn_glm",
                           id_variable = "id", minority_threshold = 0, seed = seed,
                           save_fitted_objects = save_fitted_objects)
             probabilities[group] <<- continuous_nuisance_predictions(fit, length(group), "Treatment propensity")
+            fit$formula <- formula
             fit
         })
         fitted <- if (!length(strata)) fits[[1L]] else list(
+            formula = lapply(fits, `[[`, "formula"),
             fit = if (save_fitted_objects) lapply(fits, `[[`, "fit"),
             fit_summary = lapply(fits, `[[`, "fit_summary"),
             diagnostics = Reduce(continuous_merge_diagnostics, lapply(fits, `[[`, "diagnostics"), init = list()))
@@ -232,7 +199,9 @@ continuous_propensity <- function(prepared_data, learner = "learn_glm",
     # fitted only at observed treatment opportunities, using pre-decision history.
     if (!is.null(treatment_learner)) {
         baseline_covariates <- setdiff(prepared_data$baseline_covariates, "A_0")
-        baseline_covariates <- continuous_history(data, prepared_data$time_covariates,
+        baseline_formula <- model_formulas$time_0[[regime_name]][["A_0"]]$formula
+        baseline_covariates <- if (!is.null(baseline_formula)) continuous_formula_predictors(baseline_formula, data) else
+            continuous_history(data, prepared_data$time_covariates,
                                                    baseline_covariates, "baseline", k = 0L,
                                                    model_options = model_options,
                                                    outcome_name = "A_0")
@@ -244,7 +213,10 @@ continuous_propensity <- function(prepared_data, learner = "learn_glm",
             column <- paste0("propensity_", k)
             data.table::set(data, j = column, value = rep(NA_real_, nrow(data)))
             if (!length(rows)) next
-            covariates <- continuous_history(data[rows], prepared_data$time_covariates,
+            template <- model_formulas[[paste0("time_", k)]][[regime_name]][[paste0("A_", k)]]$formula
+            covariates <- if (!is.null(template) && is.null(exclude_latest_covariate))
+                continuous_formula_predictors(template, data[rows]) else
+                continuous_history(data[rows], prepared_data$time_covariates,
                                               prepared_data$baseline_covariates, "propensity", lag, k,
                                               exclude_latest_covariate,
                                               model_options = model_options,

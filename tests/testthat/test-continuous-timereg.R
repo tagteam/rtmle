@@ -107,11 +107,10 @@ test_that("time-varying Aalen and Cox-Aalen learners run in the public workflow"
         L = as.vector(rbind(measured_L, measured_L, rep(999, n))))
     prepare <- function(events) {
         x <- rtmle_init(c(0, 3), name_id = "id", name_time = "time", name_outcome = "Y",
-                        name_competing = "D", name_censoring = "C", continuous_time = TRUE)
+                        name_competing = "D", name_censoring = "C")
         x <- add_baseline_data(x, baseline)
-        x <- add_continuous_data(x, event_data = events, time_covariates = "L",
-                                 treatment_events = "A", covariate_events = "L")
-        x <- prepare_rtmle_data(x, min_events = 0)
+        x <- add_long_data(x, event_data = events, time_covariates = "L")
+        x <- prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0)
         x <- regime(x, "Always_A", intervention = 1, treatment_variables = "A")
         x <- target(x, "risk", regimes = "Always_A")
         model_formula(x, verbose = FALSE)
@@ -124,17 +123,21 @@ test_that("time-varying Aalen and Cox-Aalen learners run in the public workflow"
         formula <- if (learner == "learn_aalen") ~ -1 + factor(L) else ~ -1 + factor(L) + prop(A)
         specification <- list(name = learner, fun = learner, time_varying = TRUE,
                                censoring_formula = formula)
-        result <- run_rtmle(x, learner = "learn_oipcw", propensity_learner = "learn_glm",
-                            censoring_learner = specification, estimator = "one-step",
+        result <- run_rtmle(x, learner = list(
+                   outcome = "learn_oipcw",
+                   propensity = "learn_glm",
+                   censoring = specification), estimator = "one-step",
                             save_fitted_objects = TRUE)
         expect_true(all(is.finite(result$estimate$Main_analysis$Estimate)))
-        fit <- result$continuous_nuisance$Always_A$models$censoring$time_varying
+        fit <- result$models$censoring$time_varying
         expect_false(is.null(fit$fit))
-        other <- run_rtmle(changed, learner = "learn_oipcw", propensity_learner = "learn_glm",
-                           censoring_learner = specification, estimator = "one-step",
+        other <- run_rtmle(changed, learner = list(
+                   outcome = "learn_oipcw",
+                   propensity = "learn_glm",
+                   censoring = specification), estimator = "one-step",
                            save_fitted_objects = FALSE)
         expect_equal(result$estimate$Main_analysis$Estimate, other$estimate$Main_analysis$Estimate)
-        expect_null(other$continuous_nuisance$Always_A$models$censoring$time_varying[["fit", exact = TRUE]])
+        expect_null(other$models$censoring$time_varying[["fit", exact = TRUE]])
     }
 })
 

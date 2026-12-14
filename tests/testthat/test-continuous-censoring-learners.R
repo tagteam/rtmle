@@ -77,7 +77,7 @@ test_that("marginal censoring can reuse an arbitrary survival learner", {
     expect_true(all(is.finite(result3$data$survival_censoring_1)))
 })
 
-test_that("marginal censoring is specified with the censoring learner", {
+test_that("existing censoring learner specifications still set marginal censoring", {
     marginal <- list(name = "coxph", fun = "learn_coxph", marginal_censoring = TRUE)
     conditional <- list(name = "coxph", fun = "learn_coxph", marginal_censoring = FALSE)
     p <- censoring_learner_fixture()
@@ -100,15 +100,21 @@ test_that("one prepared analysis can switch censoring model structures", {
     set.seed(34)
     d <- simulate_continuous_time_data(300, uncensored = FALSE)
     x <- continuous_analysis(d, 720, regimes = "Always_A", min_events = 10)
-    marginal <- run_rtmle(x, learner = "learn_oipcw", propensity_learner = "glm",
+    expect_error(model_formula(x, marginal_censoring = NA), "marginal_censoring")
+    expect_error(model_formula(x, time_varying_cox_censoring = TRUE, marginal_censoring = TRUE),
+                 "cannot both be TRUE")
+    learner <- list(outcome = "learn_oipcw", propensity = "glm")
+    marginal <- run_rtmle(model_formula(x, marginal_censoring = TRUE), learner = learner,
                           estimator = "one-step")
+    switched <- run_rtmle(model_formula(marginal, marginal_censoring = FALSE), learner = learner,
+                          estimator = "one-step", refit = FALSE)
     conditional_learner <- list(name = "coxph", fun = "learn_coxph", marginal_censoring = FALSE)
-    switched <- run_rtmle(marginal, learner = "learn_oipcw", propensity_learner = "glm",
-                           censoring_learner = conditional_learner, estimator = "one-step", refit = FALSE)
-    fresh <- run_rtmle(x, learner = "learn_oipcw", propensity_learner = "glm",
-                       censoring_learner = conditional_learner, estimator = "one-step")
+    fresh <- run_rtmle(x, learner = c(learner, list(censoring = conditional_learner)),
+                       estimator = "one-step")
+    expect_named(marginal$models$censoring, "marginal")
+    expect_null(switched$models$censoring$marginal)
     expect_equal(switched$estimate$Main_analysis, fresh$estimate$Main_analysis)
-    expect_false(isTRUE(all.equal(marginal$continuous_nuisance$Always_A$data$survival_censoring_1,
-                                 switched$continuous_nuisance$Always_A$data$survival_censoring_1)))
+    expect_false(isTRUE(all.equal(marginal$regimes$Always_A$nuisance_cache$data$survival_censoring_1,
+                                 switched$regimes$Always_A$nuisance_cache$data$survival_censoring_1)))
     expect_error(prepare_rtmle_data(x, marginal_censoring = FALSE), "marginal_censoring")
 })

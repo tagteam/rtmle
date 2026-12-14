@@ -18,7 +18,10 @@ object time grid.}
 \value{
 A \code{\link[data.table]{data.table}} with columns identifying the
   time point, regime, node, outcome, coefficient term, and coefficient
-  value.
+  value. In continuous time, \code{time_0} is baseline, subsequent
+  \code{time_*} values index events, and \code{shared} identifies a
+  censoring model pooled across event intervals. The \code{stratum} column
+  identifies separate propensity fits when adherence strata are used.
 }
 \description{
 Extracts regression coefficients from fitted nuisance-parameter models in an

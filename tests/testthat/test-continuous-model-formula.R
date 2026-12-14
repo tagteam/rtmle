@@ -14,7 +14,7 @@ continuous_formula_fixture <- function() {
 
     x <- rtmle_init(c(0, 4), name_id = "id", name_time = "time",
                     name_outcome = "Y", name_competing = "D",
-                    name_censoring = "C", continuous_time = TRUE)
+                    name_censoring = "C")
     x <- add_baseline_data(x, data.frame(id = id, A = baseline_A,
                                           L = baseline_L, age = 40 + id,
                                           offset_value = 1 + id / 10,
@@ -25,9 +25,8 @@ continuous_formula_fixture <- function() {
         A = as.vector(rbind(first_A, first_A, last_A, last_A)),
         L = as.vector(rbind(L1, L2, L3, L3))
     )
-    x <- add_continuous_data(x, event_data = events, treatment_events = "A",
-                             covariate_events = "visit", time_covariates = "L")
-    x <- prepare_rtmle_data(x, min_events = 0)
+    x <- add_long_data(x, event_data = events, time_covariates = "L")
+    x <- prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0)
     x <- regime(x, "Always_A", intervention = 1, treatment_variables = "A")
     target(x, "risk", regimes = "Always_A")
 }
@@ -46,10 +45,11 @@ continuous_formula_spy <- function(prediction = 0.5) {
 }
 
 continuous_formula_fit <- function(x, treatment, censor, refit = TRUE) {
-    run_rtmle(x, learner = continuous_formula_spy(0.1)$learner, estimator = "one-step",
-              propensity_learner = treatment$learner,
-              censoring_learner = list(name = "censor_spy", fun = censor$learner,
-                                       marginal_censoring = FALSE),
+    run_rtmle(x, learner = list(
+                   outcome = continuous_formula_spy(0.1)$learner,
+                   propensity = treatment$learner,
+                   censoring = list(name = "censor_spy", fun = censor$learner,
+                       marginal_censoring = FALSE)), estimator = "one-step",
               refit = refit)
 }
 
@@ -57,8 +57,10 @@ continuous_formula_fit_marginal <- function(x, treatment, censor, formula = NULL
     censoring <- list(name = "censor_spy", fun = censor$learner,
                       marginal_censoring = TRUE)
     if (!is.null(formula)) censoring$marginal_censoring_formula <- formula
-    run_rtmle(x, learner = continuous_formula_spy(0.1)$learner, estimator = "one-step",
-              propensity_learner = treatment$learner, censoring_learner = censoring)
+    run_rtmle(x, learner = list(
+                   outcome = continuous_formula_spy(0.1)$learner,
+                   propensity = treatment$learner,
+                   censoring = censoring), estimator = "one-step")
 }
 
 continuous_formula_rhs <- function(formula) {
@@ -229,10 +231,12 @@ test_that("custom marginal censoring formulas preserve strata and apply rules", 
     expect_true("L_0" %in% continuous_formula_rhs(adjusted))
 
     # Exercise a real Cox fit as well as the spy, including its strata parser.
-    x <- model_formula(continuous_formula_fixture(), verbose = FALSE)
-    fit <- run_rtmle(x, estimator = "one-step",
-                     censoring_learner = list(name = "cox", fun = "learn_coxph",
-                                              marginal_censoring_formula = ~ strata(group) + age))
+    x <- model_formula(continuous_formula_fixture(), verbose = FALSE,
+                       censoring_formula = ~ strata(group) + age)
+    formula <- x$models$censoring$marginal$formula
+    expect_match(formula, "strata(group)", fixed = TRUE)
+    fit <- run_rtmle(x, estimator = "one-step")
+    expect_identical(fit$models$censoring$marginal$formula, formula)
     expect_true(all(is.finite(fit$estimate$Main_analysis$Estimate)))
 })
 

@@ -2,7 +2,6 @@ continuous_long_fixture <- function() {
     list(names = list(id = "person", time = "visit", outcome = "stroke",
                       competing = "death", censoring = "dropout"),
          time_grid_scale = c(0, 4),
-         continuous_event_roles = list(treatment = "A", covariate = "L"),
          data = list(baseline_data = data.frame(person = 1:2, A = c(0, 1),
                                                L = c(10, 20), age = c(50, 60))),
          long_data = list(
@@ -47,7 +46,7 @@ test_that("continuous terminals use the earliest event when times differ", {
     expect_equal(events[id == 2, time], c(1, 2, 3.5))
 })
 
-test_that("terminal events cannot tie other terminal, treatment or covariate events", {
+test_that("terminal events cannot tie other terminal events or treatment decisions", {
     # Ties between outcome, competing and censoring records are rejected even
     # if an earlier terminal record would otherwise remove them from follow-up.
     x <- continuous_long_fixture()
@@ -57,13 +56,9 @@ test_that("terminal events cannot tie other terminal, treatment or covariate eve
     x$long_data$censored_data <- data.frame(person = 1, visit = 4)
     expect_error(continuous_data_from_long(x), "tied.*terminal")
 
-    # Treatment and separately declared covariate events cannot coincide with
-    # any terminal event, including inferred administrative ends.
+    # Treatment decisions cannot coincide with terminal events.
     x <- continuous_long_fixture()
     x$long_data$outcome_data$visit <- 2
-    expect_error(continuous_data_from_long(x), "tied.*terminal")
-    x <- continuous_long_fixture()
-    x$long_data$competing_data <- data.frame(person = 2, visit = 2)
     expect_error(continuous_data_from_long(x), "tied.*terminal")
     x <- continuous_long_fixture()
     x$long_data$timevar_data$A <- rbind(x$long_data$timevar_data$A,
@@ -75,7 +70,6 @@ test_that("terminal-time covariate measurements are not separate events", {
     x <- continuous_long_fixture()
     x$long_data$timevar_data$L <- rbind(x$long_data$timevar_data$L,
                                       data.frame(person = 1, visit = 3, value = 13))
-    x$continuous_event_roles$covariate <- data.frame(person = 2, visit = 2)
     events <- continuous_data_from_long(x)$data$timevarying_data
     expect_equal(events[id == 1, event], c("A", "A", "Y"))
     expect_equal(events[id == 1, L], c(11, 11, 13))
@@ -88,14 +82,13 @@ test_that("terminal-time covariate measurements are not separate events", {
 
 test_that("one terminal event table row may carry covariate measurements", {
     x <- rtmle_init(c(0, 4), name_id = "id", name_time = "time",
-                    name_outcome = "Y", name_censoring = "C", continuous_time = TRUE)
+                    name_outcome = "Y", name_censoring = "C")
     x <- add_baseline_data(x, data.frame(id = 1:2, A = c(0, 1), L = c(10, 20)))
     events <- data.frame(id = c(1, 1, 2, 2), time = c(1, 3, 1, 3),
                          event = c("A", "Y", "A", "C"),
                          A = c(1, 1, 0, 0), L = c(11, 13, 21, 23))
-    x <- add_continuous_data(x, event_data = events, treatment_events = "A",
-                             covariate_events = NULL, time_covariates = "L")
-    prepared <- prepare_rtmle_data(x, min_events = 0)$prepared_data
+    x <- add_long_data(x, event_data = events, time_covariates = "L")
+    prepared <- prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0)$prepared_data
     expect_equal(as.character(prepared$event_2), c("Y", "C"))
     expect_equal(prepared$L_2, c(13, 23))
 })
@@ -128,7 +121,6 @@ test_that("time-zero values initialize baseline without overwriting supplied val
 test_that("baseline-only treatment and event-only histories use existing data conventions", {
     x <- continuous_long_fixture()
     x$long_data$timevar_data$A <- data.frame(person = integer(), visit = numeric(), value = numeric())
-    x$continuous_event_roles$treatment <- "A"
     x$long_data$timevar_data$L$value <- NULL
     x$data$baseline_data$L <- NULL
     out <- continuous_data_from_long(x)
@@ -164,37 +156,22 @@ test_that("continuous stream errors are rejected before preparation", {
 test_that("treatment measurements do not define treatment opportunities", {
     x <- continuous_long_fixture()
     x$long_data$timevar_data$visits <- data.frame(person = 1, visit = 2)
-    x$continuous_event_roles <- list(
-        treatment = "visits",
-        covariate = data.frame(person = c(1, 2, 2), visit = c(1, 1, 2)))
+    x$continuous_event_roles <- list(treatment = "visits")
     events <- continuous_data_from_long(x)$data$timevarying_data
     expect_equal(events[id == 1, event], c("L", "A", "Y"))
     expect_equal(events[id == 2, event], c("L", "L", "tauend"))
     x$long_data$timevar_data$A$value[1] <- 1
     expect_error(continuous_data_from_long(x), "declared treatment opportunity")
-    x <- continuous_long_fixture()
-    x$continuous_event_roles$covariate <- data.frame(person = 1, visit = 1)
-    expect_error(continuous_data_from_long(x), "Undeclared measurement")
 })
 
-test_that("interval boundaries supply state without creating opportunities", {
+test_that("covariate interval boundaries are inferred as non-treatment events", {
     x <- continuous_long_fixture()
     x$long_data$timevar_data$L <- data.frame(person = 1, visit = 1.5, value = 99)
     attr(x$long_data$timevar_data$L, "continuous_interval") <- TRUE
-    x$continuous_event_roles["covariate"] <- list(NULL)
     events <- continuous_data_from_long(x)$data$timevarying_data
-    expect_equal(events[id == 1, time], c(1, 2, 3))
-    expect_equal(events[id == 1, L], c(10, 99, 99))
-    x$continuous_event_roles$covariate <- "L"
+    expect_equal(events[id == 1, time], c(1, 1.5, 2, 3))
+    expect_equal(events[id == 1, L], c(10, 99, 99, 99))
+    expect_equal(events[id == 1, event], c("A", "L", "A", "Y"))
+    x$continuous_event_roles <- list(treatment = "L")
     expect_error(continuous_data_from_long(x), "explicit event times")
-    x$long_data$timevar_data$A <- data.frame(person = 1, visit = 1.5, value = 1)
-    attr(x$long_data$timevar_data$A, "continuous_interval") <- TRUE
-    x$continuous_event_roles <- list(treatment = "A", covariate = NULL)
-    expect_error(continuous_data_from_long(x), "treatment|interval|point")
-})
-
-test_that("continuous event roles must be declared explicitly", {
-    x <- continuous_long_fixture()
-    x$continuous_event_roles <- NULL
-    expect_error(continuous_data_from_long(x), "Declare treatment_events and covariate_events")
 })

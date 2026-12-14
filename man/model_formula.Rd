@@ -10,7 +10,11 @@ model_formula(
   verbose = TRUE,
   exclude_variables = NULL,
   exclusion_rules = NULL,
-  inclusion_rules = NULL
+  inclusion_rules = NULL,
+  lag = NULL,
+  time_varying_cox_censoring = FALSE,
+  marginal_censoring = NULL,
+  censoring_formula = NULL
 )
 }
 \arguments{
@@ -37,6 +41,25 @@ where the outcome is a censoring node (assuming \code{x$name$censoring="dropout"
 \item{inclusion_rules}{Additional inclusion rules given as a
 named list. Names are variables occurring on the left-hand side of a
 formula, and elements are variables to include on the right-hand side.}
+
+\item{lag}{For continuous-time analyses, maximum number of previous event
+indices in each model. Baseline covariates remain available. By default,
+use the full history.}
+
+\item{time_varying_cox_censoring}{Logical. In continuous time, use one
+censoring model across follow-up with covariate values updated at recorded
+events. The default learner is Cox regression. The default is \code{FALSE}.}
+
+\item{marginal_censoring}{In continuous time, \code{TRUE} fits one
+censoring model across follow-up using baseline covariates. \code{FALSE}
+fits separate models by event index unless \code{time_varying_cox_censoring}
+is enabled. The default, \code{NULL}, uses a marginal model unless
+time-varying censoring is enabled. Both options cannot be \code{TRUE}.}
+
+\item{censoring_formula}{Optional one-sided formula for a shared
+continuous-time censoring model. The complete formula is stored in
+\code{x$models$censoring$time_varying$formula} or
+\code{x$models$censoring$marginal$formula}, depending on the model.}
 }
 \value{
 The modified \code{rtmle} object.

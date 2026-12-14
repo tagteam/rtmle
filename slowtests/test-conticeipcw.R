@@ -1,6 +1,6 @@
 # Standalone testthat comparisons of RTMLE and contICEIPCW.
 # Run from the RTMLE source directory with contICEIPCW installed:
-# Rscript --vanilla -e 'pkgload::load_all(".", quiet = TRUE, export_all = FALSE); testthat::test_file("sandbox/test-conticeipcw.R", stop_on_failure = TRUE)' </dev/null
+# Rscript --vanilla -e 'pkgload::load_all(".", quiet = TRUE, export_all = FALSE); testthat::test_file("slowtests/test-conticeipcw.R", stop_on_failure = TRUE)'
 
 testthat::local_edition(3)
 
@@ -378,15 +378,15 @@ testthat::test_that("the linear outcome model agrees with a Gaussian learner at 
 
 # One-step estimation
 
-parity_one_step_data <- function(uncensored) {
+parity_one_step_data <- function(uncensored, ...) {
     withr::with_seed(34L, rtmle::simulate_continuous_time_data(
         n = 900L, uncensored = uncensored,
         static_intervention_baseline = NULL,
-        baseline_rate_list = list(A = 0.005, L = 0.001, C = 0.0004, Y = 0.0001, D = 0.00015)
+        baseline_rate_list = list(A = 0.005, L = 0.001, C = 0.0004, Y = 0.0001, D = 0.00015), ...
     ))
 }
 
-parity_one_step_analysis <- function(data, horizon, treatment) {
+parity_one_step_analysis <- function(data, horizon, treatment, marginal, last_non_terminal_event) {
     events <- data$timevarying_data
     event_rows <- function(marks, variables) {
         events[events$event %in% marks, variables, with = FALSE]
@@ -398,23 +398,24 @@ parity_one_step_analysis <- function(data, horizon, treatment) {
     }
     x <- rtmle::rtmle_init(c(0, horizon), name_id = "id", name_time = "time",
                           name_outcome = "Y", name_competing = "D",
-                          name_censoring = "C", continuous_time = TRUE)
+                          name_censoring = "C")
     x <- rtmle::add_baseline_data(x, data$baseline_data)
-    x <- rtmle::add_continuous_data(
+    x <- rtmle::add_long_data(
         x, outcome_data = event_rows("Y", c("id", "time")),
         competing_data = event_rows("D", c("id", "time")),
         censored_data = event_rows(c("C", "tauend"), c("id", "time", "event")),
-        timevar_data = list(A = updates("A"), L = updates("L")),
-        treatment_events = "A", covariate_events = "L"
+        timevar_data = list(A = updates("A"), L = updates("L"))
     )
-    x <- rtmle::prepare_rtmle_data(x)
+    x <- rtmle::prepare_rtmle_data(x, continuous_time = TRUE,
+                                  last_non_terminal_event = last_non_terminal_event)
     x <- rtmle::regime(x, "static", intervention = treatment, treatment_variables = "A")
     x <- rtmle::target(x, "risk", regimes = "static")
-    rtmle::model_formula(x, verbose = FALSE)
+    rtmle::model_formula(x, verbose = FALSE, marginal_censoring = marginal)
 }
 
-parity_one_step_fit <- function(data, treatment, marginal = TRUE) {
-    horizon <- 720
+parity_one_step_fit <- function(data, treatment, marginal = TRUE, horizon = 720,
+                                last_non_terminal_event = NULL,
+                                outcome = "learn_oipcw", reference_outcome = "oipcw_expit") {
     reference_data <- data.table::copy(data)
     if (treatment == 0) {
         # The reference cumulative weight helper multiplies treatment values,
@@ -425,40 +426,44 @@ parity_one_step_fit <- function(data, treatment, marginal = TRUE) {
     reference <- contICEIPCW::prepare_data(
         reference_data, time_horizons = horizon,
         time_covariates = c("A", "L"), baseline_covariates = c("age", "A_0", "L_0"),
-        marginal_censoring = marginal
+        marginal_censoring = marginal, last_non_terminal_event = last_non_terminal_event
     )
     reference <- contICEIPCW::propensity_scores(
         reference, model_treatment = "learn_glm_logistic", model_hazard = "learn_coxph",
         static_intervention = 1
     )
-    ref <- contICEIPCW::debias_ice_ipcw(
-        reference, model_pseudo_outcome = "oipcw_expit", model_hazard = "learn_coxph",
+    ref <- withCallingHandlers(contICEIPCW::debias_ice_ipcw(
+        reference, model_pseudo_outcome = reference_outcome, model_hazard = "learn_coxph",
         conservative = TRUE, static_intervention = 1, return_ic = TRUE
-    )
+    ), warning = function(w) {
+        # The reference uses binomial probit for fractional pseudo-outcomes.
+        if (reference_outcome == "ipcw_glm_probit" &&
+            grepl("non-integer #successes", conditionMessage(w), fixed = TRUE))
+            invokeRestart("muffleWarning")
+    })
 
-    x <- parity_one_step_analysis(data, horizon, treatment)
-    # The working checkout contains a browser() call. In a non-interactive
-    # Rscript process with closed stdin, allow R to continue past it.
-    withr::local_envvar(c("_R_CHECK_BROWSER_NONINTERACTIVE_" = "false"))
-    invisible(utils::capture.output(fit <- rtmle::run_rtmle(
+    x <- parity_one_step_analysis(data, horizon, treatment, marginal, last_non_terminal_event)
+    info <- x$continuous_data$info
+    reference_info <- reference$prepared_data_object$info
+    columns <- c("last_non_terminal_event", "last_event")
+    testthat::expect_equal(info[, ..columns], reference_info[, ..columns])
+    fit <- rtmle::run_rtmle(
         x, estimator = "one-step", time_horizon = 1,
-        learner = "learn_oipcw", propensity_learner = "learn_glm",
-        censoring_learner = list(name = "coxph", fun = "learn_coxph",
-                                 marginal_censoring = marginal),
+        learner = list(outcome = outcome, propensity = "learn_glm", censoring = "learn_coxph"),
         conservative = TRUE
-    )))
-    fit_ids <- fit$continuous_nuisance$static$data$id
+    )
+    fit_ids <- fit$regimes$static$nuisance_cache$data$id
     reference_order <- match(fit_ids, reference$data$id)
     testthat::expect_setequal(fit_ids, reference$data$id)
     actual <- fit$estimate$Main_analysis
     expected <- ref$results
-    list(
+    list(last_event = info$last_event,
         actual = list(estimate = actual$Estimate, se = actual$Standard_error,
                       ice = actual$ICE_IPCW, ipw = actual$IPW,
                       ic = fit$IC$risk$static$time_horizon_1),
         expected = list(estimate = expected$estimate, se = expected$se,
                         ice = expected$ice_ipcw_estimate, ipw = expected$ipw,
-                        ic = ref$ic$ic[[1L]][reference_order])
+                        ic = unname(ref$ic$ic[[1L]][reference_order]))
     )
 }
 
@@ -484,3 +489,42 @@ testthat::test_that("conservative one-step updates agree for both static regimes
         }
     }
 })
+
+testthat::test_that("conservative one-step estimates agree under fixed event cutoffs", {
+    testthat::skip_if_not_installed("contICEIPCW")
+    # Allow repeated updates so outcomes can occur beyond the largest cutoff.
+    data <- parity_one_step_data(FALSE, K = 7L, aggregate_parameters = TRUE,
+                                 limit_event_A = Inf, limit_event_L = Inf,
+                                 visitation_interval = 100)
+    for (marginal in c(FALSE, TRUE)) {
+        for (cutoff in c(0:1, 3:4)) {
+            fit <- parity_one_step_fit(data, treatment = 1, marginal = marginal,
+                                       last_non_terminal_event = cutoff)
+            testthat::expect_equal(fit$last_event, cutoff + 1L)
+            testthat::expect_equal(fit$actual, fit$expected, tolerance = 1e-8,
+                                   info = sprintf("Last nonterminal event: %d, marginal Cox: %s",
+                                                  cutoff, marginal))
+        }
+    }
+})
+
+testthat::test_that("conservative one-step estimates agree with IPCW GLM outcome regression", {
+    testthat::skip_if_not_installed("contICEIPCW")
+    censored <- parity_one_step_data(FALSE)
+    end_of_followup <- max(censored$timevarying_data$time)
+    for (treatment in 0:1) {
+        logit <- parity_one_step_fit(censored, treatment, outcome = "learn_ipcw_glm",
+                                     reference_outcome = "ipcw_glm_expit")
+        testthat::expect_equal(logit$actual, logit$expected, tolerance = 1e-8,
+                               info = paste("Logit, treatment:", treatment))
+
+        # The reference's probit path uses fast IPCW. At the end of follow-up
+        # no observed interval extends beyond the evaluation horizon.
+        probit <- parity_one_step_fit(censored, treatment, horizon = end_of_followup,
+            outcome = list(name = "ipcw_probit", fun = "learn_ipcw_glm", link = "probit"),
+            reference_outcome = "ipcw_glm_probit")
+        testthat::expect_equal(probit$actual, probit$expected, tolerance = 1e-8,
+                               info = paste("Probit, treatment:", treatment))
+    }
+})
+

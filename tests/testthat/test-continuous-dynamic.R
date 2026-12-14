@@ -1,6 +1,12 @@
+continuous_dynamic_input <- function(data = continuous_example()) {
+    x <- rtmle_init(c(0, 2), name_id = "id", name_time = "time", name_outcome = "Y",
+                   name_competing = "D", name_censoring = "C")
+    x <- continuous_add_example_data(x, data)
+    prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0)
+}
+
 test_that("dynamic rules distinguish fixed actions, natural treatment and unsupported flips", {
-    x <- rtmle_init(c(0, 2), name_id = "id", name_time = "time",
-                    name_outcome = "Y", continuous_time = TRUE)
+    x <- continuous_dynamic_input()
     rule <- function(data, intervention_table, time_node) {
         data$A_0[data$L_0 == 1] <- 1
         data
@@ -24,8 +30,7 @@ test_that("natural treatment has probability one and is excluded from adherence 
     d <- continuous_example()
     d$baseline_data$L_0 <- c(0, 1, 0, 1)
     prepared <- prepare_continuous_data(d, 2, c("A", "L"), c("A_0", "L_0"))
-    x <- rtmle_init(c(0, 2), name_id = "id", name_time = "time",
-                    name_outcome = "Y", continuous_time = TRUE)
+    x <- continuous_dynamic_input(d)
     rule <- function(data, intervention_table, time_node) {
         data$A_0[data$L_0 == 1] <- 1
         data
@@ -52,8 +57,7 @@ test_that("unsuffixed adherence strata use the current pre-decision covariate", 
                                A = assignment, L = measured))
     prepared <- prepare_continuous_data(list(baseline_data = baseline, timevarying_data = events),
                                         2, c("A", "L"), c("A_0", "L_0"), min_events = 0)
-    x <- rtmle_init(c(0, 2), name_id = "id", name_time = "time",
-                    name_outcome = "Y", continuous_time = TRUE)
+    x <- continuous_dynamic_input(list(baseline_data = baseline, timevarying_data = events))
     x <- regime(x, "rule", 1, intervene_function = intervene, adherence_model_strata = "L")
     mean_learner <- function(character_formula, data, intervened_data, ...) {
         list(predicted_values = rep(mean(data$rtmle_outcome), nrow(intervened_data)))
@@ -71,8 +75,7 @@ test_that("continuous adherence strata fit separate propensities", {
     d$timevarying_data <- data.frame(id = 1:8, time = 2, event = "tauend",
                                      A = d$baseline_data$A_0, L = d$baseline_data$L_0)
     prepared <- prepare_continuous_data(d, 2, c("A", "L"), c("A_0", "L_0"))
-    x <- rtmle_init(c(0, 2), name_id = "id", name_time = "time",
-                    name_outcome = "Y", continuous_time = TRUE)
+    x <- continuous_dynamic_input(d)
     x <- regime(x, "rule", intervention = 1, intervene_function = intervene,
                 adherence_model_strata = "L")
     fit <- rtmle:::continuous_propensity(prepared, regime = x$regimes$rule)
@@ -81,8 +84,7 @@ test_that("continuous adherence strata fit separate propensities", {
 })
 
 test_that("continuous adherence strata require observed pre-decision variables", {
-    x <- rtmle_init(c(0, 2), name_id = "id", name_time = "time",
-                    name_outcome = "Y", continuous_time = TRUE)
+    x <- continuous_dynamic_input()
     expect_error(regime(x, "bad", 1, adherence_model_strata = "L"), "only for dynamic")
     expect_error(regime(x, "bad", 1, intervene_function = intervene,
                         adherence_model_strata = NA_character_), "character vector")
@@ -102,8 +104,7 @@ test_that("dynamic rules retain numerically suffixed fixed baseline predictors",
     d <- continuous_example()
     d$baseline_data$year_2024 <- c(0, 1, 0, 1)
     prepared <- prepare_continuous_data(d, 2, c("A", "L"), c("A_0", "L_0", "year_2024"))
-    x <- rtmle_init(c(0, 2), name_id = "id", name_time = "time", name_outcome = "Y",
-                    name_competing = "D", name_censoring = "C", continuous_time = TRUE)
+    x <- continuous_dynamic_input(d)
     rule <- function(data, intervention_table, time_node) {
         data$A_0[data$year_2024 == 1] <- 1
         data
@@ -112,8 +113,6 @@ test_that("dynamic rules retain numerically suffixed fixed baseline predictors",
     nuisance <- rtmle:::continuous_propensity(prepared, learner = "learn_glm", regime = x$regimes$rule)
     expect_equal(nuisance$data$propensity_0, c(1, 0.5, 1, 0.5))
 
-    x <- continuous_add_example_data(x, d)
-    x <- prepare_rtmle_data(x)
     x <- target(x, "risk", regimes = "rule")
     x <- model_formula(x, verbose = FALSE)
     expect_error(run_rtmle(x, estimator = "one-step", intervene_all_sequential_regression = TRUE),

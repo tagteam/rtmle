@@ -1,6 +1,6 @@
 continuous_options_object <- function(baseline, streams, ...) {
     x <- rtmle_init(c(0, 10), name_id = "subject", name_time = "visit",
-                    name_outcome = "Y", continuous_time = TRUE)
+                    name_outcome = "Y")
     x <- add_baseline_data(x, baseline)
     add_long_data(x, timevar_data = streams, ...)
 }
@@ -82,7 +82,7 @@ test_that("interval status is right continuous at zero and retains source metada
     expect_equal(points[visit == 0, value], c(0, 1, 1))
     expect_true(isTRUE(attr(points, "continuous_interval")))
     expect_identical(result$continuous_interval_variables, "B")
-    x$continuous_event_roles <- list(treatment = "A", covariate = "B")
+    x$continuous_event_roles <- list(treatment = "B")
     expect_error(continuous_normalize_long_data(x), "point|interval")
 })
 
@@ -91,12 +91,10 @@ test_that("separate event roles use numeric times since baseline", {
                                     list(A = data.frame(subject = 1:2, visit = 0,
                                                         value = c(0, 1))))
     x$continuous_event_roles <- list(
-        treatment = "A",
-        covariate = data.frame(subject = c(1, 1), date = c(-1, 3)))
+        treatment = data.frame(subject = c(1, 1), date = c(-1, 3)))
     original <- data.table::copy(x)
     result <- continuous_normalize_long_data(x)
-    expect_identical(result$continuous_event_roles$treatment, "A")
-    expect_equal(result$continuous_event_roles$covariate$visit, 3)
+    expect_equal(result$continuous_event_roles$treatment$visit, 3)
     expect_identical(x, original)
 })
 

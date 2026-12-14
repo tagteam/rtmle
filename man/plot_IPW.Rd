@@ -4,7 +4,7 @@
 \alias{plot_IPW}
 \title{Boxplots of cumulative intervention probabilities among adherent, at-risk subjects}
 \usage{
-plot_IPW(x, regimes = NULL)
+plot_IPW(x, regimes = NULL, time_horizon = NULL)
 }
 \arguments{
 \item{x}{An \code{rtmle} object containing:
@@ -16,6 +16,9 @@ plot_IPW(x, regimes = NULL)
 }}
 
 \item{regimes}{Character vector of regime names to include. Default \code{NULL} uses all.}
+
+\item{time_horizon}{Continuous-time horizon index. Defaults to the largest
+fitted horizon.}
 }
 \value{
 A \code{\link[ggplot2]{ggplot}} object.
@@ -31,6 +34,10 @@ boxplots across intervention nodes, restricted to subjects who are:
 }
 }
 \details{
+In continuous time, the horizontal axis shows event order, starting at
+baseline. Use \code{time_horizon} to select the fitted horizon whose
+cumulative probabilities were used for estimation.
+
 The cumulative probability column is selected from the regime-specific
 \code{ipw_last_nodes} index created by \code{\link{run_rtmle}}.
 }

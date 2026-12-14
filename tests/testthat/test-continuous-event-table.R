@@ -16,8 +16,7 @@ event_table_fixture <- function() {
 
 event_table_init <- function(baseline) {
     x <- rtmle_init(c(0, 5), name_id = "id", name_time = "time",
-                    name_outcome = "Y", name_competing = "D", name_censoring = "C",
-                    continuous_time = TRUE)
+                    name_outcome = "Y", name_competing = "D", name_censoring = "C")
     add_baseline_data(x, baseline)
 }
 
@@ -30,19 +29,19 @@ event_table_separate <- function(baseline, events) {
     treatment <- events$event %in% c("A", "review")
     measurement <- events$event %in% c("L", "visit")
     x <- event_table_init(baseline)
-    add_continuous_data(x,
+    add_long_data(x,
         outcome_data = events[events$event == "Y", c("id", "time")],
         competing_data = events[events$event == "D", c("id", "time")],
         censored_data = events[events$event %in% c("C", "tauend"), c("id", "time", "event")],
         timevar_data = list(A = points(treatment, "A"), L1 = points(measurement, "L1"),
-                            L2 = points(measurement, "L2")),
-        treatment_events = "A", covariate_events = c("L1", "L2"))
+                            L2 = points(measurement, "L2")))
 }
 
-event_table_combined <- function(baseline, events, ...) {
-    add_continuous_data(event_table_init(baseline), event_data = events,
-                        treatment_events = c("A", "review"),
-                        covariate_events = c("L", "visit"), ...)
+event_table_combined <- function(baseline, events, time_covariates = NULL, ...) {
+    x <- add_long_data(event_table_init(baseline), event_data = events,
+                       time_covariates = time_covariates)
+    prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0,
+                       treatment_decision_times = c("A", "review"), ...)
 }
 
 test_that("event tables preserve opportunities, multiple measurements, and terminal events", {
@@ -51,15 +50,15 @@ test_that("event tables preserve opportunities, multiple measurements, and termi
     combined <- event_table_combined(fixture$baseline, fixture$events,
                                      time_covariates = c("L1", "L2"))
     expect_identical(fixture$events, original)
-    single <- prepare_rtmle_data(combined, min_events = 0)
-    separate <- prepare_rtmle_data(event_table_separate(fixture$baseline, fixture$events), min_events = 0)
+    single <- combined
+    separate <- prepare_rtmle_data(event_table_separate(fixture$baseline, fixture$events), continuous_time = TRUE, min_events = 0)
 
     # Compare all prepared values as well as checking the expected histories.
     a <- as.data.frame(single$prepared_data)
     b <- as.data.frame(separate$prepared_data)
     expect_setequal(names(a), names(b))
     expect_equal(a[, sort(names(a))], b[, sort(names(b))])
-    expect_equal(single$continuous_prepared$info, separate$continuous_prepared$info)
+    expect_equal(single$continuous_data$info, separate$continuous_data$info)
     expect_equal(a$A_0, c(0, 1, 0, 1))
     expect_equal(a$L1_0, c(10, 20, 30, 40))
     expect_equal(a$L2_0, c(100, 200, 300, 400))
@@ -88,9 +87,8 @@ test_that("event tables can carry treatment forward at visits with A set to NA",
     events <- rbind(events, transform(events[events$id == 2 & events$event == "A", ],
                                       event = "review", A = NA_real_))
     sparse <- event_table_combined(fixture$baseline, events, carry_forward_treatment = TRUE)
-    reference <- prepare_rtmle_data(event_table_combined(fixture$baseline, fixture$events),
-                                    min_events = 0)
-    expect_equal(prepare_rtmle_data(sparse, min_events = 0)$prepared_data, reference$prepared_data)
+    reference <- event_table_combined(fixture$baseline, fixture$events)
+    expect_equal(sparse$prepared_data, reference$prepared_data)
 
     events$A[which(review)[1L]] <- NaN
     expect_error(event_table_combined(fixture$baseline, events, carry_forward_treatment = TRUE),
@@ -102,8 +100,8 @@ test_that("covariate columns are inferred and A on non-treatment rows is ignored
     x <- event_table_combined(fixture$baseline, fixture$events)
     explicit <- event_table_combined(fixture$baseline, fixture$events,
                                      time_covariates = c("L1", "L2"))
-    inferred <- prepare_rtmle_data(x, min_events = 0)$prepared_data
-    expected <- prepare_rtmle_data(explicit, min_events = 0)$prepared_data
+    inferred <- x$prepared_data
+    expected <- explicit$prepared_data
     expect_equal(inferred, expected)
 
     # Treatment values on terminal rows do not update treatment.
@@ -111,7 +109,7 @@ test_that("covariate columns are inferred and A on non-treatment rows is ignored
     terminal <- events$event %in% c("Y", "D", "C", "tauend")
     events$A[terminal] <- 123
     changed <- event_table_combined(fixture$baseline, events, time_covariates = c("L1", "L2"))
-    expect_equal(prepare_rtmle_data(changed, min_events = 0)$prepared_data, expected)
+    expect_equal(changed$prepared_data, expected)
 })
 
 test_that("covariates can change at treatment events without a separate L event", {
@@ -125,7 +123,7 @@ test_that("covariates can change at treatment events without a separate L event"
     # value on an A or review row still updates that covariate at the A event.
     combined <- event_table_combined(fixture$baseline, events,
                                      time_covariates = c("L1", "L2"))
-    prepared <- prepare_rtmle_data(combined, min_events = 0)
+    prepared <- combined
     a <- prepared$prepared_data
     expect_equal(as.character(a$event_1), c("A", "L", "L", "A"))
     expect_equal(a$L1_1, c(12, 22, 33, 45))
@@ -139,20 +137,18 @@ test_that("covariates can change at treatment events without a separate L event"
     # Subject 1 crosses the rule's threshold at the treatment visit.
     first_treatment <- a[which(as.character(a$event_1) == "A")]
     history <- rtmle:::continuous_history(
-        first_treatment, prepared$continuous_prepared$time_covariates,
-        prepared$continuous_prepared$baseline_covariates, "propensity", k = 1)
+        first_treatment, prepared$continuous_data$time_covariates,
+        prepared$continuous_data$baseline_covariates, "propensity", k = 1)
     expect_true("L1_1" %in% history)
     expect_equal(first_treatment$L1_1, c(12, 45))
     rule <- function(data, intervention_table, time_node) {
         data[[paste0("A_", time_node)]] <- as.numeric(data[[paste0("L1_", time_node)]] >= 12)
         data
     }
-    analysis <- rtmle_init(c(0, 5), name_id = "id", name_time = "time",
-                           name_outcome = "Y", continuous_time = TRUE)
-    analysis <- regime(analysis, "rule", intervention = 1, intervene_function = rule)
+    analysis <- regime(prepared, "rule", intervention = 1, intervene_function = rule)
     dynamic <- analysis$regimes$rule
-    dynamic$continuous_baseline_covariates <- prepared$continuous_prepared$baseline_covariates
-    dynamic$continuous_time_covariates <- prepared$continuous_prepared$time_covariates
+    dynamic$continuous_baseline_covariates <- prepared$continuous_data$baseline_covariates
+    dynamic$continuous_time_covariates <- prepared$continuous_data$time_covariates
     decision <- rtmle:::continuous_intervention_policy(first_treatment, dynamic, 1L)
     expect_equal(first_treatment$L1_0[1], 10)
     expect_equal(decision$value, c(1, 1))
@@ -164,16 +160,15 @@ test_that("covariates can change at treatment events without a separate L event"
         data.frame(id = events$id[rows], time = events$time[rows], value = events[[variable]][rows])
     }
     measured <- events$event %in% c("A", "review", "L", "visit")
-    separate <- add_continuous_data(event_table_init(fixture$baseline),
+    separate <- add_long_data(event_table_init(fixture$baseline),
         outcome_data = events[events$event == "Y", c("id", "time")],
         competing_data = events[events$event == "D", c("id", "time")],
         censored_data = events[events$event %in% c("C", "tauend"), c("id", "time", "event")],
         timevar_data = list(
             A = points(treatment, "A"),
             L1 = points(measured & !is.na(events$L1), "L1"),
-            L2 = points(measured & !is.na(events$L2), "L2")),
-        treatment_events = "A", covariate_events = c("L1", "L2"))
-    b <- prepare_rtmle_data(separate, min_events = 0)$prepared_data
+            L2 = points(measured & !is.na(events$L2), "L2")))
+    b <- prepare_rtmle_data(separate, continuous_time = TRUE, min_events = 0)$prepared_data
     expect_equal(a, b)
 })
 
@@ -196,7 +191,7 @@ test_that("covariates at terminal events are retained without extra L events", {
     events$L2[terminal] <- c(104, 204, 304, 405)
     combined <- event_table_combined(fixture$baseline, events,
                                      time_covariates = c("L1", "L2"))
-    a <- prepare_rtmle_data(combined, min_events = 0)$prepared_data
+    a <- combined$prepared_data
     expect_equal(as.character(a$event_4[1]), "Y")
     expect_equal(c(a$L1_4[1], a$L2_4[1]), c(14, 104))
     expect_equal(as.character(a$event_3[2]), "D")
@@ -213,16 +208,15 @@ test_that("covariates at terminal events are retained without extra L events", {
     }
     treatment <- events$event %in% c("A", "review")
     measurement <- events$event %in% c("L", "visit")
-    separate <- add_continuous_data(event_table_init(fixture$baseline),
+    separate <- add_long_data(event_table_init(fixture$baseline),
         outcome_data = events[events$event == "Y", c("id", "time")],
         competing_data = events[events$event == "D", c("id", "time")],
         censored_data = events[events$event %in% c("C", "tauend"), c("id", "time", "event")],
         timevar_data = list(
             A = points(treatment, "A"),
             L1 = points(measurement | terminal, "L1"),
-            L2 = points(measurement | terminal, "L2")),
-        treatment_events = "A", covariate_events = events[measurement, c("id", "time")])
-    b <- prepare_rtmle_data(separate, min_events = 0)$prepared_data
+            L2 = points(measurement | terminal, "L2")))
+    b <- prepare_rtmle_data(separate, continuous_time = TRUE, min_events = 0)$prepared_data
     expect_equal(a, b)
 })
 
@@ -242,11 +236,9 @@ test_that("one event label can record a treatment and covariate update together"
     review <- fixture$events$event == "review"
     fixture$events$L1[review] <- c(12, 41)
     fixture$events$L2[review] <- c(102, 401)
-    x <- add_continuous_data(event_table_init(fixture$baseline), event_data = fixture$events,
-                             treatment_events = c("A", "review"),
-                             covariate_events = c("L", "visit", "review"),
-                             time_covariates = c("L1", "L2"))
-    wide <- prepare_rtmle_data(x, min_events = 0)$prepared_data
+    x <- add_long_data(event_table_init(fixture$baseline), event_data = fixture$events,
+                       time_covariates = c("L1", "L2"))
+    wide <- prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0, treatment_decision_times = c("A", "review"))$prepared_data
     # A simultaneous measurement is available at the treatment event.
     expect_equal(as.character(wide$event_3[1]), "A")
     expect_equal(wide$L1_3[1], 12)
@@ -259,20 +251,16 @@ test_that("one event label can record a treatment and covariate update together"
 test_that("event tables reject calendar dates", {
     fixture <- event_table_fixture()
     fixture$events$time <- as.Date("2026-01-01") + fixture$events$time
-    combined <- event_table_combined(fixture$baseline, fixture$events, time_covariates = c("L1", "L2"))
     separate <- event_table_separate(fixture$baseline, fixture$events)
-    expect_error(prepare_rtmle_data(combined, min_events = 0), "numeric.*since baseline")
-    expect_error(prepare_rtmle_data(separate, min_events = 0), "numeric.*since baseline")
+    expect_error(event_table_combined(fixture$baseline, fixture$events, time_covariates = c("L1", "L2")),
+                 "numeric.*since baseline")
+    expect_error(prepare_rtmle_data(separate, continuous_time = TRUE, min_events = 0), "numeric.*since baseline")
 })
 
 test_that("event tables reject invalid roles, columns and event values", {
     fixture <- event_table_fixture()
     x <- event_table_init(fixture$baseline)
     events <- fixture$events
-    expect_error(add_continuous_data(x, event_data = events, covariate_events = c("L", "visit")),
-                 "treatment_events")
-    expect_error(add_continuous_data(x, event_data = events, treatment_events = c("A", "review")),
-                 "covariate_events")
     for (column in c("id", "time", "event", "A", "L1")) {
         bad <- events
         bad[[column]] <- NULL
@@ -280,25 +268,23 @@ test_that("event tables reject invalid roles, columns and event values", {
                      info = paste("missing column", column))
     }
     bad <- events
-    bad$event[1] <- "unknown"
+    bad$event[1] <- ""
     expect_error(event_table_combined(fixture$baseline, bad, time_covariates = c("L1", "L2")),
                  "event|unknown")
     bad <- events
     bad$A[1] <- 2
     expect_error({
         y <- event_table_combined(fixture$baseline, bad, time_covariates = c("L1", "L2"))
-        prepare_rtmle_data(y, min_events = 0)
+        prepare_rtmle_data(y, continuous_time = TRUE, min_events = 0)
     }, "binary|0/1|treatment")
     bad <- events
     bad$L2[2] <- NA
-    expect_error({
-        y <- event_table_combined(fixture$baseline, bad, time_covariates = c("L1", "L2"))
-        prepare_rtmle_data(y, min_events = 0)
-    }, "[Mm]issing|NA|[Nn]onfinite")
+    sparse <- event_table_combined(fixture$baseline, bad, time_covariates = c("L1", "L2"))
+    expect_equal(sparse$prepared_data$L2_2[1], fixture$baseline$L2[1])
     bad <- rbind(events, events[events$event == "Y", ])
     expect_error({
         y <- event_table_combined(fixture$baseline, bad, time_covariates = c("L1", "L2"))
-        prepare_rtmle_data(y, min_events = 0)
+        prepare_rtmle_data(y, continuous_time = TRUE, min_events = 0)
     }, "[Dd]uplicat|tie")
 })
 
@@ -322,14 +308,15 @@ event_table_switch_fixture <- function(n = 20L, switches = n) {
 }
 
 event_table_prepare_either <- function(fixture, separate, ...) {
-    x <- if (separate) event_table_separate(fixture$baseline, fixture$events) else
-        event_table_combined(fixture$baseline, fixture$events, time_covariates = c("L1", "L2"))
-    prepare_rtmle_data(x, min_events = 0, ...)
+    if (!separate)
+        return(event_table_combined(fixture$baseline, fixture$events, time_covariates = c("L1", "L2"), ...))
+    x <- event_table_separate(fixture$baseline, fixture$events)
+    prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0, ...)
 }
 
 event_table_check_static <- function(fixture, separate, ...) {
     x <- event_table_prepare_either(fixture, separate, ...)
-    continuous_check_static_support(x$continuous_treatment_support)
+    continuous_check_static_support(x$continuous_data$treatment_support)
     x
 }
 
@@ -402,35 +389,28 @@ test_that("configured terminal event labels are accepted in event tables", {
                             ifelse(fixture$events$event == "D", "death",
                             ifelse(fixture$events$event == "C", "dropout", fixture$events$event)))
     x <- rtmle_init(c(0, 5), name_id = "id", name_time = "time", name_outcome = "stroke",
-                    name_competing = "death", name_censoring = "dropout", continuous_time = TRUE)
+                    name_competing = "death", name_censoring = "dropout")
     x <- add_baseline_data(x, fixture$baseline)
-    x <- add_continuous_data(x, event_data = fixture$events,
-                             treatment_events = c("A", "review"),
-                             covariate_events = c("L", "visit"), time_covariates = c("L1", "L2"))
-    wide <- prepare_rtmle_data(x, min_events = 0)$prepared_data
+    x <- add_long_data(x, event_data = fixture$events,
+                       time_covariates = c("L1", "L2"))
+    wide <- prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0, treatment_decision_times = c("A", "review"))$prepared_data
     expect_equal(as.character(wide$event_2[3]), "C")
     expect_equal(as.character(wide$event_3[c(2, 4)]), c("D", "tauend"))
     expect_equal(as.character(wide$event_4[1]), "Y")
 })
 
-test_that("terminal labels cannot also identify treatment or measurement events", {
+test_that("terminal labels cannot identify treatment decisions", {
     fixture <- event_table_fixture()
-    x <- event_table_init(fixture$baseline)
-    expect_error(add_continuous_data(x, event_data = fixture$events,
-                                    treatment_events = c("A", "Y"),
-                                    covariate_events = c("L", "visit")), "[Tt]erminal")
-    expect_error(add_continuous_data(x, event_data = fixture$events,
-                                    treatment_events = c("A", "review"),
-                                    covariate_events = c("L", "C")), "[Tt]erminal")
+    x <- add_long_data(event_table_init(fixture$baseline), event_data = fixture$events)
+    expect_error(prepare_rtmle_data(x, continuous_time = TRUE, treatment_decision_times = c("A", "Y")), "[Tt]erminal")
 })
 
 test_that("event tables can contain no time-varying covariates or measurements", {
     fixture <- event_table_fixture()
     events <- fixture$events[!fixture$events$event %in% c("L", "visit"), c("id", "time", "event", "A")]
-    x <- add_continuous_data(event_table_init(fixture$baseline), event_data = events,
-                             treatment_events = c("A", "review"),
-                             covariate_events = NULL, time_covariates = character())
-    wide <- prepare_rtmle_data(x, min_events = 0)$prepared_data
+    x <- add_long_data(event_table_init(fixture$baseline), event_data = events,
+                       time_covariates = character())
+    wide <- prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0, treatment_decision_times = c("A", "review"))$prepared_data
     expect_equal(as.character(wide$event_1), c("A", "A", "C", "A"))
     expect_false(any(grepl("^L[12]_[0-9]+$", names(wide))))
 })
@@ -438,8 +418,7 @@ test_that("event tables can contain no time-varying covariates or measurements",
 test_that("a single call cannot mix event-table and separate data inputs", {
     fixture <- event_table_fixture()
     common <- list(x = event_table_init(fixture$baseline), event_data = fixture$events,
-                   treatment_events = c("A", "review"), covariate_events = c("L", "visit"),
-                   time_covariates = c("L1", "L2"))
+                       time_covariates = c("L1", "L2"))
     examples <- list(outcome_data = data.frame(id = 1, time = 4),
                      censored_data = data.frame(id = 3, time = 4),
                      competing_data = data.frame(id = 2, time = 4),
@@ -448,7 +427,7 @@ test_that("a single call cannot mix event-table and separate data inputs", {
     for (part in names(examples)) {
         args <- common
         args[[part]] <- examples[[part]]
-        expect_error(do.call(add_continuous_data, args), "cannot be combined", info = part)
+        expect_error(do.call(add_long_data, args), "cannot be combined", info = part)
     }
 })
 
@@ -467,28 +446,24 @@ test_that("an all-switching dynamic rule is not blocked by the static support ch
                     intervene_function = rule)
         x <- target(x, "risk", regimes = "switch")
         x <- model_formula(x, verbose = FALSE)
-        result <- suppressWarnings(run_rtmle(x, learner = "learn_oipcw",
-                                              propensity_learner = "learn_glm", estimator = "one-step"))
+        result <- suppressWarnings(run_rtmle(x, learner = list(outcome = "learn_oipcw", propensity = "learn_glm"), estimator = "one-step"))
         expect_equal(result$estimate$Main_analysis$Estimate, 1, tolerance = 1e-7)
     }
 })
 
 test_that("event tables honor configured subject and time column names", {
     fixture <- event_table_fixture()
-    expected <- prepare_rtmle_data(event_table_combined(fixture$baseline, fixture$events,
-                                                        time_covariates = c("L1", "L2")), min_events = 0)
+    expected <- event_table_combined(fixture$baseline, fixture$events, time_covariates = c("L1", "L2"))
     names(fixture$baseline)[names(fixture$baseline) == "id"] <- "person"
     names(fixture$events)[names(fixture$events) == "id"] <- "person"
     names(fixture$events)[names(fixture$events) == "time"] <- "visit_time"
     x <- rtmle_init(c(0, 5), name_id = "person", name_time = "visit_time",
-                    name_outcome = "Y", name_competing = "D", name_censoring = "C",
-                    continuous_time = TRUE)
+                    name_outcome = "Y", name_competing = "D", name_censoring = "C")
     x <- add_baseline_data(x, fixture$baseline)
-    x <- add_continuous_data(x, event_data = fixture$events,
-                             treatment_events = c("A", "review"),
-                             covariate_events = c("L", "visit"), time_covariates = c("L1", "L2"))
-    result <- prepare_rtmle_data(x, min_events = 0)
-    expect_equal(result$continuous_prepared$wide_data, expected$continuous_prepared$wide_data)
+    x <- add_long_data(x, event_data = fixture$events,
+                       time_covariates = c("L1", "L2"))
+    result <- prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0, treatment_decision_times = c("A", "review"))
+    expect_equal(continuous_prepared_data(result)$wide_data, continuous_prepared_data(expected)$wide_data)
     expect_equal(result$prepared_data$person, 1:4)
 })
 
@@ -496,20 +471,20 @@ test_that("simulated event tables agree with the existing separate-input workflo
     set.seed(34)
     d <- simulate_continuous_time_data(1000, uncensored = FALSE, no_competing_events = FALSE)
     x <- rtmle_init(c(0, 720), name_id = "id", name_time = "time", name_outcome = "Y",
-                    name_competing = "D", name_censoring = "C", continuous_time = TRUE)
+                    name_competing = "D", name_censoring = "C")
     x <- add_baseline_data(x, d$baseline_data)
-    combined <- add_continuous_data(x, event_data = d$timevarying_data,
-                                    treatment_events = "A", covariate_events = "L", time_covariates = "L")
+    combined <- add_long_data(x, event_data = d$timevarying_data,
+                                    time_covariates = "L")
     separate <- continuous_add_example_events(x, d)
-    combined <- prepare_rtmle_data(combined)
-    separate <- prepare_rtmle_data(separate)
-    expect_equal(combined$continuous_prepared$wide_data, separate$continuous_prepared$wide_data)
-    expect_equal(combined$continuous_prepared$info, separate$continuous_prepared$info)
+    combined <- prepare_rtmle_data(combined, continuous_time = TRUE)
+    separate <- prepare_rtmle_data(separate, continuous_time = TRUE)
+    expect_equal(combined$prepared_data, separate$prepared_data)
+    expect_equal(combined$continuous_data$info, separate$continuous_data$info)
     fit <- function(x) {
         x <- regime(x, "Always_A", intervention = 1, treatment_variables = "A")
         x <- target(x, "risk", regimes = "Always_A")
         x <- model_formula(x, verbose = FALSE)
-        run_rtmle(x, learner = "learn_oipcw", propensity_learner = "learn_glm", estimator = "one-step")
+        run_rtmle(x, learner = list(outcome = "learn_oipcw", propensity = "learn_glm"), estimator = "one-step")
     }
     a <- fit(combined)
     b <- fit(separate)
@@ -522,10 +497,9 @@ test_that("event tables cannot use the treatment column as the identifier or tim
     for (kind in c("id", "time")) {
         x <- rtmle_init(c(0, 2), name_id = if (kind == "id") "A" else "id",
                         name_time = if (kind == "time") "A" else "time",
-                        name_outcome = "Y", continuous_time = TRUE)
+                        name_outcome = "Y")
         data <- data.frame(id = 1, time = 1, A = 0, event = "Y")
-        expect_error(add_continuous_data(x, event_data = data,
-                                         treatment_events = "treat", covariate_events = NULL),
+        expect_error(prepare_rtmle_data(add_long_data(x, event_data = data), continuous_time = TRUE),
                      "distinct")
     }
 })
@@ -535,9 +509,8 @@ test_that("a replacement event table does not retain old covariate streams", {
     fixture <- event_table_fixture()
     x <- event_table_combined(fixture$baseline, fixture$events, time_covariates = c("L1", "L2"))
     events <- fixture$events[!fixture$events$event %in% c("L", "visit"), c("id", "time", "event", "A")]
-    x <- add_continuous_data(x, event_data = events,
-                             treatment_events = c("A", "review"), covariate_events = NULL,
-                             time_covariates = character())
-    expect_equal(names(x$long_data$timevar_data), "A")
-    expect_no_error(prepare_rtmle_data(x, min_events = 0))
+    x <- add_long_data(x, event_data = events,
+                       time_covariates = character())
+    x <- prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0, treatment_decision_times = c("A", "review"))
+    expect_identical(x$continuous_data$time_covariates, "A")
 })

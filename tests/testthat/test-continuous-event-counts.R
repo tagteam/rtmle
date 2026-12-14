@@ -2,18 +2,17 @@ event_count_analysis <- function(baseline_counts = NULL) {
     baseline <- data.frame(id = 1:2, age = c(50, 60))
     if (!is.null(baseline_counts)) baseline$bleeding_0 <- baseline_counts
     x <- rtmle_init(c(0, 5), name_id = "id", name_time = "date",
-                    name_outcome = "Y", continuous_time = TRUE)
+                    name_outcome = "Y")
     x <- add_baseline_data(x, baseline)
-    x <- add_continuous_data(
+    x <- add_long_data(
         x, outcome_data = data.frame(id = 1, date = 5),
         censored_data = data.frame(id = 2, date = 5, event = "tauend"),
         timevar_data = list(
             A = data.frame(id = rep(1:2, each = 3), date = rep(c(0, 2, 4), 2),
                            value = c(0, 0, 1, 1, 1, 0)),
             bleeding = data.frame(id = c(1, 1, 1, 2, 2, 2),
-                                  date = c(1, 2, 3, 1, 1, 3))),
-        treatment_events = "A", covariate_events = "bleeding")
-    prepare_rtmle_data(x, min_events = 0)
+                                  date = c(1, 2, 3, 1, 1, 3))))
+    prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0)
 }
 
 test_that("prepared histories carry cumulative event counts through later events", {

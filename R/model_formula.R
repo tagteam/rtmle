@@ -63,6 +63,21 @@
 ##'   \code{list("*"="age")} removes variable \code{"age"} from all formulas and
 ##'   \code{list("dropout_*"="age")} removes variable \code{"age"} from all formulas
 ##'   where the outcome is a censoring node (assuming \code{x$name$censoring="dropout"}).
+##' @param lag For continuous-time analyses, maximum number of previous event
+##'   indices in each model. Baseline covariates remain available. By default,
+##'   use the full history.
+##' @param time_varying_cox_censoring Logical. In continuous time, use one
+##'   censoring model across follow-up with covariate values updated at recorded
+##'   events. The default learner is Cox regression. The default is \code{FALSE}.
+##' @param marginal_censoring In continuous time, \code{TRUE} fits one
+##'   censoring model across follow-up using baseline covariates. \code{FALSE}
+##'   fits separate models by event index unless \code{time_varying_cox_censoring}
+##'   is enabled. The default, \code{NULL}, uses a marginal model unless
+##'   time-varying censoring is enabled. Both options cannot be \code{TRUE}.
+##' @param censoring_formula Optional one-sided formula for a shared
+##'   continuous-time censoring model. The complete formula is stored in
+##'   \code{x$models$censoring$time_varying$formula} or
+##'   \code{x$models$censoring$marginal$formula}, depending on the model.
 ##' @param inclusion_rules Additional inclusion rules given as a
 ##'   named list. Names are variables occurring on the left-hand side of a
 ##'   formula, and elements are variables to include on the right-hand side.
@@ -124,9 +139,29 @@ model_formula <- function(x,
                           verbose = TRUE,
                           exclude_variables = NULL,
                           exclusion_rules = NULL,
-                          inclusion_rules = NULL){
+                          inclusion_rules = NULL,
+                          lag = NULL,
+                          time_varying_cox_censoring = FALSE,
+                          marginal_censoring = NULL,
+                          censoring_formula = NULL){
+    if (!is.logical(time_varying_cox_censoring) || length(time_varying_cox_censoring) != 1L ||
+        is.na(time_varying_cox_censoring)) stop("time_varying_cox_censoring must be TRUE or FALSE.")
+    if (!is.null(marginal_censoring) && (!is.logical(marginal_censoring) ||
+        length(marginal_censoring) != 1L || is.na(marginal_censoring)))
+        stop("marginal_censoring must be TRUE, FALSE, or NULL.")
+    if (time_varying_cox_censoring && isTRUE(marginal_censoring))
+        stop("time_varying_cox_censoring and marginal_censoring cannot both be TRUE.")
     if (isTRUE(x$continuous_time)) {
-        if (is.null(x$continuous_prepared)) stop("Run prepare_rtmle_data first.")
+        censoring_formula <- continuous_censoring_rhs(censoring_formula, "censoring_formula")
+        if (!is.null(censoring_formula) && !time_varying_cox_censoring) {
+            if (identical(marginal_censoring, FALSE))
+                stop("censoring_formula requires a shared censoring model.")
+            marginal_censoring <- TRUE
+        }
+        prepared <- continuous_prepared_data(x)
+        if (is.null(prepared)) stop("Run prepare_rtmle_data first.")
+        if (!is.null(lag) && (!is.numeric(lag) || length(lag) != 1L ||
+            !is.finite(lag) || lag < 1 || lag != floor(lag))) stop("lag must be a positive integer.")
         if (!length(x$regimes)) stop("Define a regime first.")
         valid_names <- function(value, name) {
             if (!is.null(value) && (!is.character(value) || anyNA(value) || any(!nzchar(value))))
@@ -154,21 +189,34 @@ model_formula <- function(x,
         valid_names(exclude_variables, "exclude_variables")
         valid_rules(exclusion_rules, "exclusion_rules")
         valid_rules(inclusion_rules, "inclusion_rules")
-        unknown_markov <- setdiff(Markov, x$continuous_prepared$time_covariates)
+        unknown_markov <- setdiff(Markov, prepared$time_covariates)
         if (length(unknown_markov))
             stop("Markov variables must be time-varying covariates: ", paste(unknown_markov, collapse = ", "))
-        unknown <- setdiff(exclude_variables, c(x$continuous_prepared$baseline_covariates,
-                                               x$continuous_prepared$time_covariates,
-                                               names(x$continuous_prepared$wide_data)))
+        unknown <- setdiff(exclude_variables, c(prepared$baseline_covariates,
+                                               prepared$time_covariates,
+                                               names(prepared$wide_data)))
         if (length(unknown)) stop("Unknown excluded variables: ", paste(unknown, collapse = ", "))
-        x$models <- list(continuous = list(
+        x <- clear_rtmle_fit(x)
+        x$model_formula_options <- list(
+            lag = lag,
+            time_varying_cox_censoring = time_varying_cox_censoring,
+            marginal_censoring = marginal_censoring,
+            censoring_formula = censoring_formula,
             exclude_variables = exclude_variables,
             Markov = Markov,
             exclusion_rules = exclusion_rules,
             inclusion_rules = inclusion_rules,
-            node_names = list(outcome = x$names$outcome, censoring = x$names$censoring)))
+            node_names = list(outcome = x$names$outcome, censoring = x$names$censoring))
+        x$models <- continuous_model_formulas(x, prepared)
         return(x)
     }
+    if (!is.null(lag)) stop("lag is available for continuous-time analyses.")
+    if (time_varying_cox_censoring)
+        stop("time_varying_cox_censoring is available for continuous-time analyses.")
+    if (!is.null(marginal_censoring))
+        stop("marginal_censoring is available for continuous-time analyses.")
+    if (!is.null(censoring_formula))
+        stop("censoring_formula is available for continuous-time analyses.")
     time_node <- NULL
     default_propensity_factorization <- "joint"
     exclude_variables = c("start_followup_date",exclude_variables)

@@ -52,6 +52,20 @@ plot_treatment_trajectories <- function(x, treatment_variables = NULL) {
         stop("The rtmle object does not contain a valid subject identifier name.")
     }
 
+    if (!is.null(x$continuous_data)) {
+        events <- x$continuous_data$event_data
+        decisions <- events[events$event == "A"]
+        baseline <- x$continuous_data$baseline_data
+        initial <- continuous_initial_treatment(x$continuous_data$initial_treatment, baseline)
+        points <- data.table::data.table(id = c(baseline$id, decisions$id),
+                                        time = c(rep(0, nrow(baseline)), decisions$time),
+                                        value = c(initial, decisions$A))
+        data.table::setnames(points, c("id", "time"), c(id, x$names$time))
+        endings <- x$followup[, c(id, "time"), with = FALSE]
+        data.table::setnames(endings, "time", x$names$time)
+        x$long_data <- list(timevar_data = list(A = points), censored_data = endings)
+    }
+
     helper_plot_long_table <- function(variable) {
         if (is.null(x$long_data) || is.null(x$long_data$timevar_data)) {
             return(NULL)

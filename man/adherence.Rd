@@ -38,6 +38,8 @@ For each selected regime, the function identifies the first
   interval where \code{intervention_match} equals 0 and the first interval
   marked \code{"censored"} in the prepared data. The non-adherence time is
   \code{pmin(last_interval, first_deviation, censored_time, na.rm = TRUE)}.
+  In continuous time, the analysis uses the exact time of the first
+  deviation or terminal event and follows subjects through the last grid time.
   This is the data collection step used by \code{\link{plot_adherence}}.
 }
 \examples{

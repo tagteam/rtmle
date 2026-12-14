@@ -120,11 +120,22 @@ test_that("the shared hazard is fitted once and factor initial values survive", 
 test_that("the public Cox workflow constructs interval data from ordinary event inputs", {
     fixture <- time_varying_censoring_fixture()
     x <- continuous_analysis(fixture$data, horizons = 7, min_events = 0)
-    result <- run_rtmle(x, estimator = "one-step", save_fitted_objects = TRUE,
-        censoring_learner = list(name = "cox", fun = "learn_coxph", time_varying = TRUE,
-                                 censoring_formula = ~ A + L + age))
+    expect_error(model_formula(x, time_varying_cox_censoring = NA), "must be TRUE or FALSE")
+    x <- model_formula(x, time_varying_cox_censoring = TRUE)
+    formula <- x$models$censoring$time_varying$formula
+    expect_match(formula, "Surv", fixed = TRUE)
+    result <- run_rtmle(x, estimator = "one-step", save_fitted_objects = TRUE)
+    expect_identical(result$models$censoring$time_varying$formula, formula)
     expect_true(all(is.finite(result$estimate$Main_analysis$Estimate)))
-    fitted <- result$continuous_nuisance$Always_A$models$censoring$time_varying$fit
+    fitted <- result$models$censoring$time_varying$fit
     expect_identical(attr(fitted$y, "type"), "counting")
     expect_equal(nrow(fitted$y), nrow(fixture$data$timevarying_data))
+    expect_setequal(names(coef(fitted)), c("A", "L", "age"))
+
+    x <- model_formula(x, time_varying_cox_censoring = TRUE, censoring_formula = ~ A + age)
+    formula <- x$models$censoring$time_varying$formula
+    expect_setequal(all.vars(stats::as.formula(formula)[[3L]]), c("A", "age"))
+    result <- run_rtmle(x, estimator = "one-step", save_fitted_objects = TRUE)
+    expect_identical(result$models$censoring$time_varying$formula, formula)
+    expect_setequal(names(coef(result$models$censoring$time_varying$fit)), c("A", "age"))
 })

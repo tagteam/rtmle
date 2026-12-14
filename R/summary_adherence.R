@@ -33,7 +33,9 @@
 #' adherence_summary
 #' @export
 summary_adherence <- function(x, regimes = NULL) {
+    if (isTRUE(x$continuous_time)) x <- continuous_prepare_adherence(x, regimes)
     regimes <- resolve_adherence_regimes(x, regimes)
+    if (isTRUE(x$continuous_time)) return(continuous_summary_adherence(x, regimes))
 
     if (is.null(x$prepared_data)) {
         stop(

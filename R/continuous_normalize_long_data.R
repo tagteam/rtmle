@@ -1,6 +1,6 @@
 # Normalize the existing long-data formats before constructing event histories.
 # The caller's raw dates and tables remain available for later preparation.
-continuous_normalize_long_data <- function(x) {
+continuous_normalize_long_data <- function(x, carry_forward_treatment = FALSE) {
     x <- data.table::copy(x)
     baseline <- x$data$baseline_data
     id_name <- x$names$id
@@ -40,7 +40,7 @@ continuous_normalize_long_data <- function(x) {
     if (!is.null(streams) && (!is.list(streams) || is.null(names(streams)) ||
         anyNA(names(streams)) || any(!nzchar(names(streams))) || anyDuplicated(names(streams))))
         stop("timevar_data must be a named list of distinct tables.")
-    continuous_validate_treatment_data(streams$A, x$continuous_carry_forward_treatment)
+    continuous_validate_treatment_data(streams$A, carry_forward_treatment)
     if ("treatment" %in% names(x$continuous_event_roles))
         continuous_validate_treatment_events(x$continuous_event_roles$treatment, allow_time_table = TRUE)
     for (variable in names(streams))
@@ -51,9 +51,8 @@ continuous_normalize_long_data <- function(x) {
     x$continuous_interval_variables <- interval_variables
     for (role in c("treatment", "covariate")) {
         events <- x$continuous_event_roles[[role]]
-        blocked_intervals <- if (role == "treatment") setdiff(interval_variables, "A") else interval_variables
-        if (is.character(events) && any(events %in% blocked_intervals))
-            stop("Treatment and covariate events must refer to tables with one row per event time, not exposure intervals.")
+        if (role == "treatment" && is.character(events) && any(events %in% setdiff(interval_variables, "A")))
+            stop("Treatment decisions must refer to tables with one row per event time, not covariate exposure intervals.")
         if (is.data.frame(events))
             descriptions[[paste0("role:", role)]] <- describe(events, paste0(role, " events"), intervals = FALSE)
     }
@@ -87,29 +86,8 @@ continuous_normalize_long_data <- function(x) {
         observed_time <- observed[[time_name]]
         observed <- observed[observed_time < 0]
         if (nrow(observed)) {
-            # Resolve the current roles before point-table normalization drops
-            # negative times. A later call may have replaced either role.
-            role_times <- function(role_name) {
-                role <- x$continuous_event_roles[[role_name]]
-                keys <- if (is.character(role)) paste0("stream:", role) else paste0("role:", role_name)
-                tables <- lapply(keys, function(key) {
-                    frame <- checked[[key]]
-                    if (is.null(frame)) return(NULL)
-                    frame[, c(id_name, time_name), with = FALSE]
-                })
-                tables <- Filter(Negate(is.null), tables)
-                if (!length(tables)) return(observed[0, c(id_name, time_name), with = FALSE])
-                unique(data.table::rbindlist(tables))
-            }
             treatment <- checked[["stream:A"]]
-            treatment_time <- treatment[[time_name]]
-            treatment <- treatment[treatment_time < 0]
-            treatment_times <- role_times("treatment")
-            covariate_times <- role_times("covariate")
-            active <- covariate_times[observed, on = c(id_name, time_name), which = TRUE]
-            observed <- observed[!is.na(active)]
-            active <- treatment_times[treatment, on = c(id_name, time_name), which = TRUE]
-            treatment <- treatment[!is.na(active)]
+            treatment <- treatment[treatment[[time_name]] < 0]
             if (nrow(observed)) {
                 treatment_records <- data.table::data.table(
                     subject = treatment[[id_name]], time = treatment[[time_name]],

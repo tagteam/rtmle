@@ -27,7 +27,10 @@
 #' @param ... Not used.
 #' @return A \code{\link[data.table]{data.table}} with columns identifying the
 #'   time point, regime, node, outcome, coefficient term, and coefficient
-#'   value.
+#'   value. In continuous time, \code{time_0} is baseline, subsequent
+#'   \code{time_*} values index events, and \code{shared} identifies a
+#'   censoring model pooled across event intervals. The \code{stratum} column
+#'   identifies separate propensity fits when adherence strata are used.
 #' @examples
 #' data(rtmle_object)
 #' head(stats::coef(rtmle_object))
@@ -35,6 +38,14 @@
 #' @export
 #' @method coef rtmle
 coef.rtmle <- function(object,time_horizon,...){
+    if (isTRUE(object$continuous_time)) {
+        if (missing(time_horizon) && length(object$run_time_horizons))
+            time_horizon <- max(object$run_time_horizons)
+        if (missing(time_horizon) || length(time_horizon) != 1L ||
+            !time_horizon %in% object$run_time_horizons)
+            stop("Select a fitted time_horizon to extract coefficients.")
+        return(continuous_coef(object, time_horizon))
+    }
     if (object$learner$name[[1]] == "superlearn" || !(object$learner$fun[[1]] %chin% c("learn_glmnet","learn_glm"))){
         stop("Can only assess regression coefficients when fitter is either learn_glm or learn_glmnet")
     }

@@ -30,7 +30,8 @@
 \item{targets}{Character vector selecting target labels from the
 \code{Target} column. If \code{NULL}, all stored targets are plotted.}
 
-\item{xlim}{Limits for the x-axis.}
+\item{xlim}{Limits for the x-axis. Continuous-time plots use the original
+time scale for limits, breaks and at-risk positions.}
 
 \item{ylim}{Limits for the y-axis.}
 

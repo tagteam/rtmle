@@ -5,7 +5,9 @@ continuous_sequential_regression <- function(nuisance, th, a, learner, estimator
                                               save_fitted_objects, regime = NULL,
                                               model_options = NULL, q_grid = NULL,
                                              grid_learner = learner,
-                                             minority_threshold = 8) {
+                                             minority_threshold = 8, weight_truncation = c(0, 1),
+                                             model_formulas = NULL,
+                                             keep_weights = !is.null(q_grid)) {
     prepared <- nuisance$prepared_data_object
     last_event <- prepared$info$last_event[match(th, prepared$info$time_horizon)]
     data <- data.table::copy(nuisance$data)
@@ -17,7 +19,8 @@ continuous_sequential_regression <- function(nuisance, th, a, learner, estimator
     }
     fit_propensity <- estimator != "sequential_regression"
     weights <- if (fit_propensity || stratify)
-        continuous_weights(data, a, last_event, regime, inverse_probability = fit_propensity)
+        continuous_weights(data, a, last_event, regime, inverse_probability = fit_propensity,
+                           weight_truncation = weight_truncation)
     n <- nrow(data)
     next_Q <- numeric(n)
     if (fit_propensity) residuals <- ipw <- numeric(n)
@@ -86,7 +89,9 @@ continuous_sequential_regression <- function(nuisance, th, a, learner, estimator
         }
         learning_rows <- if (stratify) which(weights[rows, k] > 0) else seq_along(rows)
         if (!length(learning_rows)) stop("No adherent subjects available for stratified regression at event ", k, ".")
-        covariates <- continuous_history(training[learning_rows], prepared$time_covariates,
+        template <- model_formulas[[paste0("time_", k - 1L)]]$outcome[[paste0(outcome_name, "_", k)]]$formula
+        covariates <- if (!is.null(template)) continuous_formula_predictors(template, training[learning_rows]) else
+            continuous_history(training[learning_rows], prepared$time_covariates,
                                           prepared$baseline_covariates, "pseudo_outcome", lag, k,
                                           model_options = model_options,
                                           outcome_name = paste0(outcome_name, "_", k))
@@ -188,7 +193,7 @@ continuous_sequential_regression <- function(nuisance, th, a, learner, estimator
         # Retain summaries; full objects follow run_rtmle's existing setting.
         models[[paste0("event_", k)]] <- list(formula = formula,
                                               fit_summary = fitted$fit_summary,
-                                              fit = if (save_fitted_objects) fitted$fit,
+                                              fit = if (save_fitted_objects) fitted[["fit"]],
                                               epsilon = epsilon)
     }
     # After the baseline iteration next_Q is each subject's baseline Q.
@@ -202,7 +207,7 @@ continuous_sequential_regression <- function(nuisance, th, a, learner, estimator
                    models = models, diagnostics = diagnostics)
     if (!is.null(q_grid)) {
         result$q_grid <- grid_predictions
-        result$weights <- weights
     }
+    if (keep_weights && fit_propensity) result$weights <- weights
     result
 }

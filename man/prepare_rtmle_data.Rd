@@ -4,16 +4,38 @@
 \alias{prepare_rtmle_data}
 \title{Prepare a targeted minimum loss-based analysis}
 \usage{
-prepare_rtmle_data(x, ...)
+prepare_rtmle_data(
+  x,
+  ...,
+  continuous_time = isTRUE(x$continuous_time),
+  treatment_decision_times = NULL,
+  carry_forward_treatment = FALSE
+)
 }
 \arguments{
 \item{x}{An object initialized with \code{\link{rtmle_init}} containing
 wide-format data, usually added with \code{\link{add_wide_data}} or
 created from long-format data with \code{\link{discretize_data}}.
-In continuous time, use \code{\link{add_continuous_data}} to add the data.}
+For continuous time, add baseline and event data with
+\code{\link{add_baseline_data}} and \code{\link{add_long_data}}.}
 
 \item{...}{Additional continuous-time options: \code{min_events}
 (default 40), and \code{last_non_terminal_event} control event-history pooling. Not used for discrete-time preparation.}
+
+\item{continuous_time}{Logical. Use the observed event times when
+\code{TRUE}. By default, prepare data for a discrete-time analysis.}
+
+\item{treatment_decision_times}{In continuous time, names of point tables
+in \code{timevar_data}, event labels in \code{event_data}, or an
+identifier/time data frame with separate inputs. Defaults to \code{"A"}.
+Other non-terminal event times are inferred from the data. Use
+\code{character(0)} for baseline treatment only.}
+
+\item{carry_forward_treatment}{Logical. If \code{TRUE}, use the most recent
+treatment value at a decision with no new value. This also allows
+treatment intervals, which include their start and exclude their end.
+With \code{treatment_decision_times = "A"}, each interval start and
+each end of an uninterrupted on-treatment period is a decision.}
 }
 \value{
 The object augmented with a new element called

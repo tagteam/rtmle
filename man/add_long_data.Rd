@@ -10,7 +10,9 @@ add_long_data(
   censored_data,
   competing_data,
   timevar_data,
-  ...
+  ...,
+  event_data = NULL,
+  time_covariates = NULL
 )
 }
 \arguments{
@@ -36,6 +38,17 @@ Multiple rows per subject are allowed.}
 \item{...}{Named data-frame arguments for treatment or time-varying
 covariates. This is an alternative to passing those data frames through
 \code{timevar_data}.}
+
+\item{event_data}{Optional combined event table for continuous-time analysis.
+Supply identifier, time, \code{event} and binary \code{A} columns.
+Use \code{"Y"}, \code{"D"}, \code{"C"}, and \code{"tauend"} for terminal
+events, or the configured outcome, competing-event and censoring names.
+Other labels identify non-terminal events. Supply either this table or
+separate long-format tables.}
+
+\item{time_covariates}{Character vector selecting covariate columns in
+\code{event_data}. By default, all columns other than the identifier, time,
+event and treatment are used.}
 }
 \value{
 The modified \code{rtmle} object.
@@ -50,15 +63,16 @@ time-varying covariate data.
 For discrete-time analyses, name the time column \code{date}.
   Supply calendar dates or numeric durations since the start of follow-up.
   If an outcome, censoring, or competing-event table contains multiple
-  rows for one subject, the earliest row is stored.
-  An empty table with the identifier and date columns indicates that no
-  events of that type were observed.
+  rows for one subject, the earliest row is stored. An empty table with the
+  identifier and time columns indicates that no events of that type were observed.
 
   For continuous-time analyses, use the time column configured in
-  \code{\link{rtmle_init}} or \code{date}. Supply numeric durations
-  since baseline and at most one row per subject in each outcome, censoring,
-  or competing-event table. While this function can be used,
-  \code{\link{add_continuous_data}} is preferred for continuous-time analyses.
+  \code{\link{rtmle_init}} or \code{date}. Supply numeric times relative
+  to baseline. Treatment uses a table named \code{A} with binary values.
+  A covariate point table without a \code{value} column records recurrent
+  events. The censoring table may contain \code{event = "tauend"} for
+  administrative end of follow-up. Supply the baseline data using
+  \code{\link{add_baseline_data}}.
 }
 \examples{
 data(simulated_cohort)
@@ -85,6 +99,50 @@ x$long_data$outcome_data
 x$long_data$competing_data
 x$long_data$censored_data
 x$long_data$timevar_data
+
+# Continuous-time event histories
+x <- rtmle_init(c(0, 5), name_id = "id", name_time = "time",
+                name_outcome = "Y", name_competing = "D",
+                name_censoring = "C")
+x <- add_baseline_data(x, data.frame(id = 1:4, A = c(0, 1, 0, 1),
+                                     L1 = c(10, 20, 30, 40),
+                                     L2 = c(100, 200, 300, 400)))
+
+# One table: event labels identify treatment and covariate updates.
+events <- data.frame(
+    id = c(1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4),
+    time = c(1, 2, 4, 1, 2, 4, 1, 2, 4, 1, 2),
+    event = c("A", "visit", "Y", "A", "visit", "D", "A", "visit", "C", "A", "visit"),
+    A = c(1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1),
+    L1 = c(11, 12, 13, 21, 22, 22, 31, 32, 32, 41, 42),
+    L2 = c(101, 102, 103, 201, 202, 202, 301, 302, 302, 401, 402)
+)
+x_events <- add_long_data(x, event_data = events)
+x_events <- prepare_rtmle_data(x_events, continuous_time = TRUE,
+                               treatment_decision_times = "A", min_events = 0)
+
+# Equivalent separate tables: each point table has an id, time and value.
+outcomes <- data.frame(id = 1, time = 4)
+competing <- data.frame(id = 2, time = 4)
+censoring <- data.frame(id = 3, time = 4)
+treatment <- data.frame(id = 1:4, time = 1, value = c(1, 1, 0, 1))
+# Both covariates change at treatment visits and other visits; subject 1
+# also has measurements recorded at the time of the outcome.
+measurement_id <- c(1, 1, 1, 2, 2, 3, 3, 4, 4)
+measurement_time <- c(1, 2, 4, 1, 2, 1, 2, 1, 2)
+l1 <- data.frame(id = measurement_id, time = measurement_time,
+                 value = c(11, 12, 13, 21, 22, 31, 32, 41, 42))
+l2 <- data.frame(id = measurement_id, time = measurement_time,
+                 value = c(101, 102, 103, 201, 202, 301, 302, 401, 402))
+# Terminal-time measurements are not separate covariate events.
+x_tables <- add_long_data(x, outcome_data = outcomes,
+                           censored_data = censoring, competing_data = competing,
+                           timevar_data = list(A = treatment, L1 = l1, L2 = l2))
+x_tables <- prepare_rtmle_data(x_tables, continuous_time = TRUE,
+                               treatment_decision_times = "A", min_events = 0)
+# Subject 4 has no terminal event; preparation infers tauend at time 6.
+x_tables$long_data$censored_data
+all.equal(x_events$prepared_data, x_tables$prepared_data)
 }
 \seealso{
 \code{\link{rtmle_init}}, \code{\link{add_baseline_data}},

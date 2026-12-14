@@ -45,6 +45,7 @@
 ##' @export 
 ##' @author Thomas A. Gerds <tag@@biostat.ku.dk>
 intervention_match <- function(x,regime_name){
+    if (isTRUE(x$continuous_time)) return(continuous_intervention_match(x, regime_name))
     variable <- time_node <- value <- NULL
     N <- NROW(x$prepared_data)
     # define a matrix which indicates if the intervention is followed

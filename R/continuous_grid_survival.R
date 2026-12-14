@@ -4,16 +4,16 @@
 continuous_event_specification <- function(learner) {
     parsed <- continuous_nuisance_learner(learner)
     if (identical(parsed$name, "superlearn"))
-        stop("event_learner must be a single survival learner.")
+        stop("learner$event must be a single survival learner.")
     for (option in c("marginal_censoring", "time_varying")) {
         setting <- parsed$args[[option, exact = TRUE]]
         if (!is.null(setting) && !identical(setting, FALSE))
-            stop("event_learner requires event-specific models conditional on prior history; ",
+            stop("learner$event requires event-specific models conditional on prior history; ",
                  option, " must be FALSE.")
         parsed$args[[option]] <- NULL
     }
     if (any(c("marginal_censoring_formula", "censoring_formula") %in% names(parsed$args)))
-        stop("Censoring formula options do not apply to event_learner.")
+        stop("Censoring formula options do not apply to learner$event.")
     parsed
 }
 

@@ -16,7 +16,7 @@ continuous_complete_censoring <- function(x) {
         if (!all(c(id, time) %in% names(censor)))
             stop("censored_data must contain subject identifiers and a time column.")
         if (!"event" %in% names(censor)) data.table::set(censor, j = "event", value = rep("C", nrow(censor)))
-        previous <- x$continuous_inferred_censoring
+        previous <- attr(x$long_data$censored_data, "inferred_censoring", exact = TRUE)
         # Do not duplicate tauend rows that were inferred earlier
         if (!is.null(previous) && all(c(id, time, "event") %in% names(previous))) {
             index <- match(censor[[id]], previous[[id]])
@@ -45,6 +45,6 @@ continuous_complete_censoring <- function(x) {
     # Create the appropriate columns when there are no censoring records.
     if (!nrow(censor)) censor <- inferred[0]
     x$long_data$censored_data <- data.table::rbindlist(list(censor, inferred), use.names = TRUE, fill = TRUE)
-    x$continuous_inferred_censoring <- inferred
+    if (nrow(inferred)) attr(x$long_data$censored_data, "inferred_censoring") <- inferred
     x
 }

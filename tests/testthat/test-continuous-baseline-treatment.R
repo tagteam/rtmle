@@ -1,12 +1,10 @@
 baseline_treatment_example <- function(continuous, baseline, A, L = data.frame(id = 1, date = 0, value = 10)) {
-    x <- rtmle_init(c(0, 1, 3), name_id = "id", name_outcome = "Y",
-                    continuous_time = continuous)
+    x <- rtmle_init(c(0, 1, 3), name_id = "id", name_outcome = "Y")
     x <- add_baseline_data(x, baseline)
     if (continuous) {
-        x <- add_continuous_data(x, outcome_data = data.frame(id = 1, date = 3),
-                                 timevar_data = list(A = A, L = L),
-                                 treatment_events = "A", covariate_events = "L")
-        prepare_rtmle_data(x, min_events = 0)
+        x <- add_long_data(x, outcome_data = data.frame(id = 1, date = 3),
+                                 timevar_data = list(A = A, L = L))
+        prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0)
     } else {
         x <- add_long_data(x, outcome_data = data.frame(id = 1, date = 3),
                            timevar_data = list(A = A, L = L))
@@ -31,7 +29,7 @@ test_that("treatment at baseline carries forward the latest prebaseline value", 
 test_that("baseline treatment history is resolved separately for each subject", {
     make <- function(continuous) {
         x <- rtmle_init(c(0, 1, 3), name_id = "id", name_outcome = "Y",
-                        name_censoring = "C", continuous_time = continuous)
+                        name_censoring = "C")
         x <- add_baseline_data(x, data.frame(id = 1:2, age = c(50, 60)))
         data <- list(
             outcome_data = data.frame(id = 1, date = 3),
@@ -40,9 +38,8 @@ test_that("baseline treatment history is resolved separately for each subject", 
                 A = data.frame(id = c(1, 1, 2), date = c(-3, 2, 2), value = c(1, 0, 1)),
                 L = data.frame(id = 1:2, date = 0, value = c(10, 20))))
         if (continuous) {
-            x <- do.call(add_continuous_data, c(list(x = x), data,
-                                               list(treatment_events = "A", covariate_events = "L")))
-            prepare_rtmle_data(x, min_events = 0)
+            x <- do.call(add_long_data, c(list(x = x), data))
+            prepare_rtmle_data(x, continuous_time = TRUE, min_events = 0)
         } else {
             x <- do.call(add_long_data, c(list(x = x), data))
             x <- discretize_data(x, start_followup_date = 0,

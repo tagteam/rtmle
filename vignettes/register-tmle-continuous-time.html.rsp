@@ -253,34 +253,28 @@ correction to the point estimate and the influence function used for
 inference. The event-time survival model uses the observed history at
 each event index. The correction uses 100 equal subintervals up to each
 analysis horizon by default. Set <code
-class="verbatim">integration_grid_size</code> to change the grid
+class="verbatim">learner$integration_grid_size</code> to change the grid
 resolution. TMLE uses the conservative influence function.</p>
 <h1 id="data">Data</h1>
-<p>Baseline data use <code class="verbatim">add_baseline_data</code>.
-The other input tables follow <code
-class="verbatim">add_long_data</code>. When supplying separate tables,
-use <code class="verbatim">treatment_events</code> to name the tables in
+<p>Add baseline data with <code
+class="verbatim">add_baseline_data</code> and event histories with <code
+class="verbatim">add_long_data</code>. Select <code
+class="verbatim">continuous_time = TRUE</code> in <code
+class="verbatim">prepare_rtmle_data</code>. Use <code
+class="verbatim">treatment_decision_times</code> to name the tables in
 <code class="verbatim">timevar_data</code> whose rows mark treatment
-visits. Include visits where treatment stays unchanged. With a single
-<code class="verbatim">event_data</code> table, <code
-class="verbatim">treatment_events</code> names the corresponding event
-labels instead. All these visits concern the same treatment <code
-class="verbatim">A</code>.</p>
-<p>The <code class="verbatim">A</code> table must record an observed 0/1
-value at every treatment visit; treatment exposure intervals are not
-supported. Covariate measurement events can be specified using table
-names, an identifier/time table, or event labels in <code
-class="verbatim">event_data</code>. Covariate exposure intervals provide
-binary states but do not themselves define measurement events.</p>
-<p>In a single event table, covariate values supplied at treatment
-events update the covariates at those times, even if the treatment label
-is not listed in <code class="verbatim">covariate_events</code>. They
-are treated as available before the treatment decision. Covariate values
-supplied on terminal-event rows are also retained. Treatment and
-covariate events at the same time are combined into a treatment event. A
-terminal event may not share its time with another event for the same
-person. A covariate value recorded at a terminal time can still be
-supplied without declaring a separate covariate event at that time.</p>
+decisions, or to name the treatment labels in a single <code
+class="verbatim">event_data</code> table. Include decisions where
+treatment stays unchanged. The default uses the table or label <code
+class="verbatim">A</code>. Other non-terminal event times are inferred
+from the data.</p>
+<p>Supply observed binary treatment values at decisions. With <code
+class="verbatim">carry_forward_treatment = TRUE</code>, a decision with
+no new value uses the most recent one. This option also supports
+treatment start and stop intervals. Covariate measurements recorded at a
+treatment decision are available before assignment. When a measurement
+and decision occur at the same time they share one event. A terminal row
+may include covariate measurements at that time.</p>
 <p>A covariate table containing only identifier and time records
 occurrences of an event, and the resulting covariate is its cumulative
 count. Without a supplied baseline count, events at time zero establish
@@ -299,7 +293,7 @@ or observations at time zero; conflicting values are rejected. All event
 times must be numeric durations since baseline.</p>
 <h1 id="example-analysis">Example analysis</h1>
 <p>The following example supplies all event types in one table. The help
-page <code>?add_continuous_data</code> also illustrates the equivalent
+page <code>?add_long_data</code> also illustrates the equivalent
 separate-table input.</p>
 <div class="sourceCode" id="cb1" data-org-language="R"><pre
 class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(rtmle)</span>
@@ -307,35 +301,37 @@ class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">simulate_continuous_time_data</span>(<span class="dv">1000</span>, <span class="at">static_intervention_baseline =</span> <span class="cn">NULL</span>)</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">rtmle_init</span>(<span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">100</span>, <span class="dv">720</span>), <span class="at">name_id =</span> <span class="st">&quot;id&quot;</span>, <span class="at">name_time =</span> <span class="st">&quot;time&quot;</span>,</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>                <span class="at">name_outcome =</span> <span class="st">&quot;Y&quot;</span>, <span class="at">name_competing =</span> <span class="st">&quot;D&quot;</span>,</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>                <span class="at">name_censoring =</span> <span class="st">&quot;C&quot;</span>, <span class="at">continuous_time =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>                <span class="at">name_censoring =</span> <span class="st">&quot;C&quot;</span>)</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>events <span class="ot">&lt;-</span> d<span class="sc">$</span>timevarying_data</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">add_baseline_data</span>(x, d<span class="sc">$</span>baseline_data)</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">add_continuous_data</span>(x, <span class="at">event_data =</span> events,</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>                         <span class="at">time_covariates =</span> <span class="st">&quot;L&quot;</span>,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>                         <span class="at">treatment_events =</span> <span class="st">&quot;A&quot;</span>, <span class="at">covariate_events =</span> <span class="st">&quot;L&quot;</span>)</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">prepare_rtmle_data</span>(x)</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">regime</span>(x, <span class="st">&quot;Always_A&quot;</span>, <span class="at">intervention =</span> <span class="dv">1</span>, <span class="at">treatment_variables =</span> <span class="st">&quot;A&quot;</span>)</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">regime</span>(x, <span class="st">&quot;Never_A&quot;</span>, <span class="at">intervention =</span> <span class="dv">0</span>, <span class="at">treatment_variables =</span> <span class="st">&quot;A&quot;</span>)</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">target</span>(x, <span class="st">&quot;risk&quot;</span>, <span class="at">regimes =</span> <span class="fu">c</span>(<span class="st">&quot;Always_A&quot;</span>, <span class="st">&quot;Never_A&quot;</span>))</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">model_formula</span>(x)</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">run_rtmle</span>(x, <span class="at">learner =</span> <span class="st">&quot;learn_oipcw&quot;</span>, <span class="at">estimator =</span> <span class="st">&quot;one-step&quot;</span>,</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>               <span class="at">propensity_learner =</span> <span class="st">&quot;learn_glm&quot;</span>,</span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>               <span class="at">censoring_learner =</span> <span class="fu">list</span>(<span class="at">name =</span> <span class="st">&quot;cox&quot;</span>, <span class="at">fun =</span> <span class="st">&quot;learn_coxph&quot;</span>))</span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(x)</span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(x)</span></code></pre></div>
-<h1 id="section"></h1>
-<h1 id="section-1"></h1>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">add_long_data</span>(x, <span class="at">event_data =</span> events, <span class="at">time_covariates =</span> <span class="st">&quot;L&quot;</span>)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">prepare_rtmle_data</span>(x, <span class="at">continuous_time =</span> <span class="cn">TRUE</span>, <span class="at">treatment_decision_times =</span> <span class="st">&quot;A&quot;</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">regime</span>(x, <span class="st">&quot;Always_A&quot;</span>, <span class="at">intervention =</span> <span class="dv">1</span>, <span class="at">treatment_variables =</span> <span class="st">&quot;A&quot;</span>)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">regime</span>(x, <span class="st">&quot;Never_A&quot;</span>, <span class="at">intervention =</span> <span class="dv">0</span>, <span class="at">treatment_variables =</span> <span class="st">&quot;A&quot;</span>)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">target</span>(x, <span class="st">&quot;risk&quot;</span>, <span class="at">regimes =</span> <span class="fu">c</span>(<span class="st">&quot;Always_A&quot;</span>, <span class="st">&quot;Never_A&quot;</span>))</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">model_formula</span>(x)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">run_rtmle</span>(x, <span class="at">estimator =</span> <span class="st">&quot;one-step&quot;</span>,</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>               <span class="at">learner =</span> <span class="fu">list</span>(<span class="at">outcome =</span> <span class="st">&quot;learn_oipcw&quot;</span>, <span class="at">propensity =</span> <span class="st">&quot;learn_glm&quot;</span>,</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>                              <span class="at">censoring =</span> <span class="st">&quot;learn_coxph&quot;</span>))</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(x)</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(x)</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_event_history</span>(x, <span class="at">subjects =</span> d<span class="sc">$</span>baseline_data<span class="sc">$</span>id[<span class="dv">1</span><span class="sc">:</span><span class="dv">12</span>])</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_event_counts</span>(x)</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_IPW</span>(x)</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_adherence</span>(x)</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(<span class="fu">coef</span>(x))</span></code></pre></div>
 <h1 id="choosing-learners-and-estimators">Choosing learners and
 estimators</h1>
 <h2
 id="censoring-with-covariates-updated-at-recorded-event-times">Censoring
 with covariates updated at recorded event times</h2>
-<p>Set <code class="verbatim">time_varying = TRUE</code> in the
-censoring learner to fit one hazard model across follow-up. Each subject
-contributes start-stop intervals. On the interval from their =(k-1)=th
-event to their =k=th event, predictors take the values recorded at the
-earlier event. At the first interval they take baseline values. Values
-on outcome, competing-event or censoring rows are not predictors.</p>
+<p>Set <code class="verbatim">time_varying_cox_censoring = TRUE</code>
+in <code class="verbatim">model_formula()</code> to fit one hazard model
+across follow-up. Each subject contributes start-stop intervals. On the
+interval from their =(k-1)=th event to their =k=th event, predictors
+take the values recorded at the earlier event. At the first interval
+they take baseline values. Values on outcome, competing-event or
+censoring rows are not predictors.</p>
 <p>For Cox, the censoring survival contribution over an interval <code
 class="verbatim">(a,b)</code> is <code
 class="verbatim">exp(-exp(beta' Z(a)) * (H0(b-) - H0(a)))</code>. The
@@ -347,26 +343,24 @@ cumulative-hazard contribution by <code
 class="verbatim">exp(beta' Z(a))</code>. If event-history pooling
 combines recorded intervals, their hazard contributions are summed;
 covariates still stay fixed within each recorded interval.</p>
-<p>The following specifications can be supplied to <code
-class="verbatim">run_rtmle</code>:</p>
+<p>Supply the censoring formula in <code
+class="verbatim">model_formula()</code> and the learner in <code
+class="verbatim">run_rtmle()</code>. The full formula is available
+before fitting.</p>
 <div class="sourceCode" id="cb2" data-org-language="R"><pre
-class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>cox_censoring <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="at">name =</span> <span class="st">&quot;cox&quot;</span>, <span class="at">fun =</span> <span class="st">&quot;learn_coxph&quot;</span>, <span class="at">time_varying =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">censoring_formula =</span> <span class="sc">~</span> A <span class="sc">+</span> L <span class="sc">+</span> age)</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>aalen_censoring <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">name =</span> <span class="st">&quot;aalen&quot;</span>, <span class="at">fun =</span> <span class="st">&quot;learn_aalen&quot;</span>, <span class="at">time_varying =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">censoring_formula =</span> <span class="sc">~</span> A <span class="sc">+</span> L <span class="sc">+</span> age)</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>cox_aalen_censoring <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">name =</span> <span class="st">&quot;cox_aalen&quot;</span>, <span class="at">fun =</span> <span class="st">&quot;learn_cox_aalen&quot;</span>, <span class="at">time_varying =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">censoring_formula =</span> <span class="sc">~</span> L <span class="sc">+</span> <span class="fu">prop</span>(A) <span class="sc">+</span> <span class="fu">prop</span>(age))</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>fit_cox <span class="ot">&lt;-</span> <span class="fu">run_rtmle</span>(x, <span class="at">estimator =</span> <span class="st">&quot;one-step&quot;</span>, <span class="at">learner =</span> <span class="st">&quot;learn_oipcw&quot;</span>,</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>                     <span class="at">propensity_learner =</span> <span class="st">&quot;learn_glm&quot;</span>,</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>                     <span class="at">censoring_learner =</span> cox_censoring)</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Substitute aalen_censoring or cox_aalen_censoring for the other models.</span></span></code></pre></div>
-<p>In the Cox-Aalen formula, <code class="verbatim">prop()</code> marks
-proportional effects; unwrapped terms have additive effects with
-coefficients that can change with time. In an Aalen formula, <code
+class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">model_formula</span>(x, <span class="at">time_varying_cox_censoring =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>                   <span class="at">censoring_formula =</span> <span class="sc">~</span> A <span class="sc">+</span> L <span class="sc">+</span> age)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>x<span class="sc">$</span>models<span class="sc">$</span>censoring<span class="sc">$</span>time_varying<span class="sc">$</span>formula</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>fit_cox <span class="ot">&lt;-</span> <span class="fu">run_rtmle</span>(x, <span class="at">estimator =</span> <span class="st">&quot;one-step&quot;</span>,</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>                     <span class="at">learner =</span> <span class="fu">list</span>(<span class="at">outcome =</span> <span class="st">&quot;learn_oipcw&quot;</span>, <span class="at">censoring =</span> <span class="st">&quot;learn_coxph&quot;</span>))</span></code></pre></div>
+<p>For an Aalen model, set the censoring learner to <code
+class="verbatim">"learn_aalen"</code>. For a Cox-Aalen model, use <code
+class="verbatim">"learn_cox_aalen"</code> and a formula such as <code
+class="verbatim">~ L + prop(A) + prop(age)</code>. In a Cox-Aalen
+formula, <code class="verbatim">prop()</code> marks proportional
+effects. Unwrapped terms have additive effects with coefficients that
+can change with time. In an Aalen formula, <code
 class="verbatim">const()</code> instead requests a constant additive
 coefficient. Cox formulas may include <code
 class="verbatim">strata()</code>. If <code
@@ -384,10 +378,12 @@ censoring risk set; simplify the formula if this occurs. Negative fitted
 additive hazard jumps are set to zero with a warning; for <code
 class="verbatim">const()</code> terms, negative constant hazard
 components are likewise set to zero. Use the Cox learner when tied
-censoring times are present. These models use absolute follow-up time;
-<code class="verbatim">marginal_censoring = FALSE</code> without <code
-class="verbatim">time_varying = TRUE</code> retains the existing
-separately fitted models for elapsed times between events.</p>
+censoring times are present. These models use absolute follow-up time.
+Use <code
+class="verbatim">model_formula(x, marginal_censoring = FALSE)</code> to
+fit separate models for elapsed times between events. The default <code
+class="verbatim">model_formula(x)</code> fits one marginal censoring
+model using baseline covariates.</p>
 <p>Use <code>estimator = "tmle"</code> for sequential targeting. The
 default outcome learner, <code class="verbatim">learn_oipcw</code>, fits
 a logistic estimating equation to IPCW pseudo-outcomes, which may exceed
@@ -405,10 +401,9 @@ the unweighted pseudo-outcomes with inverse censoring probability
 weights.</p>
 <div class="sourceCode" id="cb3" data-org-language="R"><pre
 class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>fit_corrected <span class="ot">&lt;-</span> <span class="fu">run_rtmle</span>(x, <span class="at">estimator =</span> <span class="st">&quot;one-step&quot;</span>, <span class="at">time_horizon =</span> <span class="dv">2</span>,</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>                           <span class="at">learner =</span> <span class="st">&quot;learn_oipcw&quot;</span>, <span class="at">propensity_learner =</span> <span class="st">&quot;learn_glm&quot;</span>,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>                           <span class="at">censoring_learner =</span> <span class="fu">list</span>(<span class="at">name =</span> <span class="st">&quot;cox&quot;</span>, <span class="at">fun =</span> <span class="st">&quot;learn_coxph&quot;</span>),</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>                           <span class="at">conservative =</span> <span class="cn">FALSE</span>, <span class="at">grid_learner =</span> <span class="st">&quot;ipcw_glm&quot;</span>,</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>                           <span class="at">integration_grid_size =</span> <span class="dv">20</span><span class="dt">L</span>)</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(fit_corrected)</span></code></pre></div>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>                           <span class="at">conservative =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>                           <span class="at">learner =</span> <span class="fu">list</span>(<span class="at">outcome =</span> <span class="st">&quot;learn_oipcw&quot;</span>, <span class="at">grid =</span> <span class="st">&quot;ipcw_glm&quot;</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">integration_grid_size =</span> <span class="dv">20</span><span class="dt">L</span>))</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(fit_corrected)</span></code></pre></div>
 </body>
 </html>

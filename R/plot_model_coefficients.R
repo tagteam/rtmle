@@ -48,8 +48,8 @@
 #' \code{max(x$time_grid)} is used.
 #'
 #' @param regime
-#' Optional regime selection. If \code{NULL},
-#' \code{names(x$regimes)[[1]]} is used.
+#' Optional regime selection for continuous-time fits. If \code{NULL},
+#' all fitted regimes are used.
 #'
 #' @param times
 #' Optional time selection. If \code{NULL}, all \code{time_*} elements are used.
@@ -101,25 +101,14 @@
 #' numbers of models this may be slow and unreadable; by default labels are
 #' hidden.
 #'
-#' @return
-#' A list with components:
-#' \describe{
-#'   \item{\code{data}}{A data frame in long format with one row per extracted
-#'   coefficient. Contains at least \code{time}, \code{nth_time}, \code{node},
-#'   \code{outcome}, \code{term}, \code{beta}, and, for
-#'   \code{plot_style = "manhattan"}, the ordering variables \code{x_cat} and
-#'   \code{x_index}.}
-#'   \item{\code{plot}}{A \code{ggplot} object.}
-#'   \item{\code{warnings}}{A data frame of model warnings (if present), with
-#'   columns \code{time}, \code{node}, \code{outcome}, and \code{warning}; or
-#'   \code{NULL} if no warnings were found.}
-#' }
+#' @return For \code{plot_style = "by_outcome"}, a list with the coefficient
+#'   table in \code{data} and a ggplot object in \code{plot}. For
+#'   \code{plot_style = "manhattan"}, the ggplot object. Its data also contain
+#'   the model labels \code{x_cat} and positions \code{x_index}.
 #'
 #' @details
-#' Coefficients are extracted from \code{$fit} entries assumed to be sparse column
-#' matrices (dimension \code{p x 1}). Term names are obtained from row names of
-#' \code{$fit}. If no row names are present, generic names \code{beta_1}, \dots,
-#' are assigned.
+#' Coefficients are extracted from model fit summaries. In continuous time,
+#' time indices count events since baseline.
 #'
 #' In \code{plot_style = "manhattan"}, the x-axis represents an ordering of
 #' distinct model identifiers defined by time, node grouping, node name and model
@@ -154,7 +143,7 @@ plot_model_coefficients <- function(x,
                                     manhattan_color_by = c("node", "time", "term", "none"),
                                     show_x_labels = FALSE) {
     time_label <- NULL
-    if (!(x$learner$fun[[1]] %chin% c("learn_glmnet","learn_glm"))){
+    if (!isTRUE(x$continuous_time) && !(x$learner$fun[[1]] %chin% c("learn_glmnet","learn_glm"))){
         stop("Can only plot regression coefficients when fitter is either learn_glm or learn_glmnet")
     }
     outcome <- nth_time <- x_index <- terms <- node <- x_cat <- NULL
@@ -163,20 +152,16 @@ plot_model_coefficients <- function(x,
     plot_style <- match.arg(plot_style)
     manhattan_color_by <- match.arg(manhattan_color_by)
 
-    if (missing(time_horizon)){
+    if (missing(time_horizon) || is.null(time_horizon)){
         time_horizon <- max(x$run_time_horizons)
     }else{
         stopifnot(length(time_horizon) == 1)
         stopifnot(time_horizon %in% x$time_grid)
     }
 
-    if (missing(regime)){
-        regime <- names(x$regimes)[[1]]
-    }else{
-        stopifnot(length(regime) == 1)
-        stopifnot(regime %in% names(x$regimes))
-    }
-
+    if (!missing(regime) && !is.null(regime)) {
+        stopifnot(length(regime) == 1, regime %in% names(x$regimes))
+    } else regime <- NULL
 
     if (is.null(x$models) || !is.list(x$models)) stop("Expected x$models to be a list.")
     if (!requireNamespace("Matrix", quietly = TRUE)) stop("Package 'Matrix' is required.")
@@ -189,18 +174,22 @@ plot_model_coefficients <- function(x,
         selected_times <- intersect(time_names, times)
     }else if (is.character(times)) {
         selected_times <- intersect(time_names, times)
+    }else if (isTRUE(x$continuous_time)){
+        selected_times <- c(grep("^time_", time_names, value = TRUE), "shared")
     }else{
         selected_times <- paste0("time_",x$time_grid[x$time_grid<time_horizon])
     }
     if (length(selected_times) == 0) stop("No matching time_* elements found in x$models for 'times'.")
     
     # ---- extract long table ----
-    df <- coef(x)
+    df <- stats::coef(x, time_horizon = time_horizon)
+    if (isTRUE(x$continuous_time) && !is.null(regime)) df <- df[df$regime %in% c(regime, "censoring")]
     df[,nth_time := suppressWarnings(as.integer(sub("^time_", "", time)))]
     # Labels and ordering must use the numeric node index.  Ordering the
     # original `time_*` strings would put time_10 before time_2.
     time_levels <- sort(unique(df$nth_time[!is.na(df$nth_time)]))
-    df[,time_label := factor(nth_time, levels = time_levels)]
+    df[,time_label := factor(ifelse(time == "shared", "Shared", as.character(nth_time)),
+                             levels = c(as.character(time_levels), "Shared"))]
     ## df[,time_label := factor(
             ## nth_time,
             ## levels = unique(nth_time),
@@ -216,14 +205,12 @@ plot_model_coefficients <- function(x,
 
 
     if (!is.null(term)){
-        df <- df[intersect(term,terms)]
+        df <- df[terms %in% term]
     }
-    ## if (plot_style == "by_outcome") {
-        if (!missing(nodes)){
-            stopifnot(all(nodes %in% df$node))
-            df <- df[node %in% nodes]
-        }
-    ## }
+    if (!missing(nodes)) df <- df[node %in% nodes]
+    if (length(outcomes) == 1L) df <- df[grepl(outcomes, outcome)]
+    if (length(outcomes) > 1L) df <- df[outcome %in% outcomes]
+    if (!nrow(df)) stop("No coefficients match the selected models and terms.")
 
     # -------------------------
     # PLOTTING
@@ -257,7 +244,7 @@ plot_model_coefficients <- function(x,
                          panel.grid.minor = ggplot2::element_blank()
                      )
 
-        if (facet_by == "term") gg <- gg + ggplot2::facet_wrap(~ term, scales = "free_y")
+        if (facet_by == "term") gg <- gg + ggplot2::facet_wrap(~ terms, scales = "free_y")
         if (facet_by == "time") gg <- gg + ggplot2::facet_wrap(~ time_label)
 
         return(invisible(list(data = df, plot = gg)))
@@ -272,7 +259,7 @@ plot_model_coefficients <- function(x,
 
     # Build the x "outcome variable" label
     # (includes node so Placebo vs Lira stays distinct)
-    df[,x_cat := paste0("time_",nth_time," | ",node," | ",outcome)]
+    df[,x_cat := paste0(time," | ",node," | ",outcome)]
 
     # Determine ordering for x_cat
     data.table::setorderv(df, c("nth_time", "node", "outcome"))
@@ -287,7 +274,7 @@ plot_model_coefficients <- function(x,
         aes_base <- ggplot2::aes(x = x_index, y = beta, color = factor(nth_time))
     } else if (manhattan_color_by == "node") {
         aes_base <- ggplot2::aes(x = x_index, y = beta, color = node)
-    } else if (manhattan_color_by == "terms") {
+    } else if (manhattan_color_by == "term") {
         aes_base <- ggplot2::aes(x = x_index, y = beta, color = terms)
     }
 
@@ -305,7 +292,7 @@ plot_model_coefficients <- function(x,
         ggplot2::labs(
                      x = "Models ordered by time and node group",
                      y = "Beta coefficient",
-                     title = paste0("Regression coefficients of learner ",x$learner$name," across nuisance parameter models"),
+                     title = "Nuisance-model coefficients",
                      color = if (manhattan_color_by == "none") NULL else manhattan_color_by
                  ) +
         ggplot2::theme_bw() +
