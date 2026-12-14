@@ -43,7 +43,7 @@ outcome variable is \code{"cvddeath_1"}.}
 
 \item{name_competing}{Name of the competing-risk variable or variable
 prefix. Can be \code{NULL} if there are no competing risks for the
-outcome.}
+outcome, such as when the outcome is all-cause mortality.}
 
 \item{name_censoring}{Name of the censoring variable or variable prefix.
 Can be \code{NULL} if all subjects are uncensored; that is, if the

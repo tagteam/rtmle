@@ -2,7 +2,6 @@
 #----------------------------------------------------------------------
 ## Apply a static intervention unless a contraindication has occurred
 #----------------------------------------------------------------------
-
 #' Apply a treatment rule unless a contraindication has occurred
 #'
 #' This is a convenience intervention function for dynamic treatment rules. It
@@ -31,7 +30,10 @@
 #'   otherwise values must be supplied in the order of the treatment variables
 #'   in \code{intervention_table}. Named values may instead be supplied using
 #'   the unsuffixed treatment names; names for treatment variables not yet
-#'   assigned at the current node are ignored. Values whose character
+#'   assigned at the current node are ignored. This mean
+#'   that we can write \code{action = c(A = 0, B = 1)} to assign \code{0} to treatment
+#'   variable \code{A} and \code{1} to treatment variable \code{B} after a
+#'   contraindication. Values whose character
 #'   representation matches a treatment-option label are converted to a
 #'   factor using those options; thus both \code{0} and \code{"0"} match a
 #'   treatment option labelled \code{"0"}. \code{NA} always means that the

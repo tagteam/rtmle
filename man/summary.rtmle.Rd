@@ -39,7 +39,7 @@ A \code{\link[data.table]{data.table}} with estimates, confidence
 Summarize rtmle estimates
 }
 \details{
-For each target in the object, summarizes risk estimates and their 95%
+For each target in the object, summarizes risk estimates and their 95\%
 confidence limits. If a target includes multiple regimes, the summary also
 includes risk differences and risk ratios.
 

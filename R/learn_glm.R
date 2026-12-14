@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Sep 23 2024 (12:49) 
 ## Version: 
-## Last-Updated: Nov 18 2026 (16:13) 
+## Last-Updated: Dec 11 2026 (16:18) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 165
+##     Update #: 166
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -30,7 +30,7 @@
 ##' @param learn_variables Optional vector of variable names to include in the
 ##'   learner. Use \code{"NONE"} to fit an intercept-only model that predicts
 ##'   the mean outcome.
-##' @param maxit Number of iterations passed to \code{\link[stats]{glm.fit}}
+##' @param maxit Maximum number of iterations passed to \code{\link[stats]{glm.fit}}
 ##'   and \code{\link[speedglm]{speedglm.wfit}}.
 #' @param save_fitted_objects Logical. If \code{TRUE}, store the 
 #'   fitted object as element \code{fit}

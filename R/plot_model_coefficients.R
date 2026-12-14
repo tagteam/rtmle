@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: feb 23 2026 (06:38) 
 ## Version: 
-## Last-Updated: sep 20 2026 (07:01) 
-##           By: Thomas Alexander Gerds
-##     Update #: 142
+## Last-Updated: Dec 14 2026 (15:19) 
+##           By: Johan Sebastian Ohlendorff
+##     Update #: 151
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -34,10 +34,9 @@
 #'
 #' @param term
 #' Optional filter for coefficient names. If \code{NULL}, all coefficient terms
-#' are retained (subject to \code{include_intercept}). If a length-1 character
-#' string, it is treated as a regular expression and matched using
-#' \code{grepl()}. If a character vector of length > 1, it is treated as an
-#' explicit set of term names to keep.
+#' are retained (subject to \code{include_intercept}). If you supply one string,
+#' it is treated as a regular expression and matched using \code{grepl()}.
+#' If you supply multiple strings, they are matched to exact term names.
 #'
 #' @param include_intercept
 #' Logical. If \code{FALSE} (default), removes \code{"(Intercept)"} from the
@@ -58,11 +57,11 @@
 #'
 #' @param outcomes
 #' Optional filter for model/outcome names within a node. If \code{NULL}, all
-#' are retained. If a length-1 character string, treated as a regular expression
-#' matched using \code{grepl()}. If a character vector of length > 1, treated as
-#' an explicit set of model names to keep.
+#' are retained. If you supply one string, it is treated as a regular expression
+#' and matched using \code{grepl()}. If you supply multiple strings, they are
+#' matched to exact model names.
 #'
-#' @param color_by
+#' @param by_outcome_color_by
 #' For \code{plot_style = "by_outcome"} only. Character scalar controlling point
 #' coloring: \code{"time"} colors by time index; \code{"none"} uses a single
 #' color.
@@ -83,7 +82,7 @@
 #' \describe{
 #'   \item{\code{"by_outcome"}}{Dot plot with model/outcome identifiers on the
 #'   x-axis and beta coefficients on the y-axis (optionally colored/faceted).}
-#'   \item{\code{"manhattan"}}{Single-panel plot showing all coefficients from
+#'   \item{\code{"manhattan"} (default)}{Single-panel plot showing all coefficients from
 #'   all selected models. The x-axis corresponds to an ordering of models by time
 #'   (\code{time_0}, \dots, \code{time_K}) and, within each time, by node and
 #'   outcome.
@@ -102,22 +101,17 @@
 #' hidden.
 #'
 #' @return
-#' A list with components:
-#' \describe{
-#'   \item{\code{data}}{A data frame in long format with one row per extracted
-#'   coefficient. Contains at least \code{time}, \code{nth_time}, \code{node},
-#'   \code{outcome}, \code{term}, \code{beta}, and, for
-#'   \code{plot_style = "manhattan"}, the ordering variables \code{x_cat} and
-#'   \code{x_index}.}
-#'   \item{\code{plot}}{A \code{ggplot} object.}
-#'   \item{\code{warnings}}{A data frame of model warnings (if present), with
-#'   columns \code{time}, \code{node}, \code{outcome}, and \code{warning}; or
-#'   \code{NULL} if no warnings were found.}
-#' }
+#' The function displays the plot. For \code{plot_style = "by_outcome"}, it plots
+#' and returns a list with \code{data}, the coefficient table, and
+#' saves the plot in \code{plot}, the \code{ggplot} object. For \code{plot_style = "manhattan"},
+#' it invisibly returns the \code{ggplot} object directly, but plots
+#' the object using \code{plotly::ggplotly()} if the \code{plotly} package is available.
+#' It also contains \code{x_cat} and \code{x_index}, which identify model positions.
 #'
 #' @details
 #' Coefficients are extracted from \code{$fit} entries assumed to be sparse column
-#' matrices (dimension \code{p x 1}). Term names are obtained from row names of
+#' matrices (dimension \code{p x 1}), for example, obtained using \code{learn_glmnet} or \code{learn_glm}. 
+#' Term names are obtained from row names of
 #' \code{$fit}. If no row names are present, generic names \code{beta_1}, \dots,
 #' are assigned.
 #'
@@ -131,7 +125,7 @@
 #' \code{\link[ggplot2]{ggplot}}, \code{\link[ggplot2]{geom_point}}
 #' @examples
 #' data(rtmle_object)
-#' out <- plot_model_coefficients(rtmle_object)
+#' out <- plot_model_coefficients(rtmle_object, plot_style = "by_outcome")
 #' names(out)
 #' 
 #' @importFrom ggplot2 ggplot aes geom_point geom_hline theme_bw labs theme element_text element_blank position_jitter facet_wrap
@@ -146,7 +140,7 @@ plot_model_coefficients <- function(x,
                                     term = NULL,
                                     include_intercept = FALSE,
                                     outcomes = NULL,
-                                    color_by = c("time", "none"),
+                                    by_outcome_color_by = c("time", "none"),
                                     facet_by = c("term", "time", "none"),
                                     point_alpha = 0.8,
                                     point_size = 2.2,
@@ -158,7 +152,7 @@ plot_model_coefficients <- function(x,
         stop("Can only plot regression coefficients when fitter is either learn_glm or learn_glmnet")
     }
     outcome <- nth_time <- x_index <- terms <- node <- x_cat <- NULL
-    color_by <- match.arg(color_by)
+    by_outcome_color_by <- match.arg(by_outcome_color_by)
     facet_by <- match.arg(facet_by)
     plot_style <- match.arg(plot_style)
     manhattan_color_by <- match.arg(manhattan_color_by)
@@ -231,7 +225,7 @@ plot_model_coefficients <- function(x,
     if (plot_style == "by_outcome") {
         gg <- ggplot2::ggplot(df, ggplot2::aes(x = outcome, y = beta))
 
-        if (color_by == "time") {
+        if (by_outcome_color_by == "time") {
             gg <- gg + ggplot2::geom_point(
                                     ggplot2::aes(color = time_label),
                                     alpha = point_alpha, size = point_size,
@@ -257,17 +251,15 @@ plot_model_coefficients <- function(x,
                          panel.grid.minor = ggplot2::element_blank()
                      )
 
-        if (facet_by == "term") gg <- gg + ggplot2::facet_wrap(~ term, scales = "free_y")
+        if (facet_by == "term") gg <- gg + ggplot2::facet_wrap(~ terms, scales = "free_y")
         if (facet_by == "time") gg <- gg + ggplot2::facet_wrap(~ time_label)
 
+        print(gg)
         return(invisible(list(data = df, plot = gg)))
     }
 
     # ---- manhattan style: SINGLE PANEL ----
-    # You asked: one panel; x-axis = "outcome variables" ordered by time_0..time_K and within time by:
-    # regime variables, censoring, outcome. y-axis = all corresponding betas.
-    #
-    # We'll create a single categorical x-axis label per (time, node, outcome),
+    # Create a single categorical x-axis label per (time, node, outcome),
     # and then plot ALL betas (terms) vertically at that x position.
 
     # Build the x "outcome variable" label

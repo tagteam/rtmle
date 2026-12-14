@@ -1,8 +1,21 @@
 ##' Cheap subsampling bootstrap confidence intervals
 ##'
-##' Computes confidence intervals with the cheap subsampling bootstrap for a
-##' fitted \code{rtmle} object. All estimates selected for bootstrapping must use the same estimation method.
+##' Computes confidence intervals with the cheap subsampling bootstrap
+##' based on Ohlendorff et al. (2026) for subsampling without replacement
+##' and Lam (2022) for subsampling with replacement/non-parametric bootstrap
+##' for a fitted \code{rtmle} object. All estimates selected for bootstrapping must use the same estimation method.
 ##'
+##' @references
+##' Ohlendorff, J. S., Munch, A., Sørensen, K. K., and Gerds, T. A. (2026).
+##' Cheap subsampling bootstrap confidence intervals with applications
+##' to longitudinal causal inference.
+##' \emph{arXiv preprint arXiv:2501.10289v4}.
+##' \doi{10.48550/arXiv.2501.10289}
+##'
+##' Lam, H. (2022).
+##' A cheap bootstrap method for fast inference.
+##' \emph{arXiv preprint arXiv:2202.00090}.
+##' \doi{10.48550/arXiv.2202.00090}
 ##' @title Cheap subsampling bootstrap
 #' @param x An object of class \code{"rtmle"} with estimates produced by
 #'   \code{\link{run_rtmle}}.

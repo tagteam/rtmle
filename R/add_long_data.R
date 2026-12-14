@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 25 2024 (11:24)
 ## Version:
-## Last-Updated: okt  6 2026 (12:11) 
-##           By: Thomas Alexander Gerds
-##     Update #: 84
+## Last-Updated: Dec 11 2026 (10:23) 
+##           By: Johan Sebastian Ohlendorff
+##     Update #: 88
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -26,14 +26,14 @@
 #'   calendar dates or as numeric values. Date values are used by \code{discretize_data} to calculate
 #'   durations from a subject specific start of followup date. Numeric values are typically  
 #'   pre-computed durations since a start of followup date.
-#'   Only subjects who experience an outcome event need rows. In case of multiple rows per
+#'   Only subjects who experience an outcome event should have rows. In case of multiple rows per
 #'   subject only the first occurrence is stored.
 #' @param censored_data Similar as \code{outcome_data} but with dates and duration indicating
-#'   end-of-followup instead of outcome event. Only subjects who are lost to followup before the outcome/competing revent need rows.
+#'   end-of-followup instead of outcome event. Only subjects who are lost to followup before the outcome/competing revent should have rows.
 #'   In case of multiple rows per
 #'   subject only the first occurrence is stored.
 #' @param competing_data Similar as \code{outcome_data} but with dates and duration indicating
-#'   a competing event instead of an outcome event. Only subjects who experience a competing event need rows.
+#'   a competing event instead of an outcome event. Only subjects who experience a competing event should have rows.
 #' In case of multiple rows per
 #'   subject only the first occurrence is stored.
 #' @param timevar_data A named list of data frames for treatment and
@@ -41,7 +41,7 @@
 #'   identifier initialized as \code{x$names$id} and date information: 
 #'   either a single variable called \code{"date"} or two columns called \code{"start_date"} and \code{"end_date"}. 
 #'   The date information is either provided as calendar dates or as pre-computed durations since
-#'   a start of followup date. In addition the data frame may 
+#'   a start of followup date. In addition, the data frame may 
 #'   contain a \code{value} column. No entry, one row, or multiple rows per subject are allowed.
 #' @param ... Named data-frame arguments for treatment or time-varying
 #'   covariates. This is an alternative to passing those data frames through

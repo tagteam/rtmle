@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 19 2024 (07:23) 
 ## Version: 
-## Last-Updated: Dec 10 2026 (13:43) 
+## Last-Updated: Dec 14 2026 (15:52) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 60
+##     Update #: 61
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -39,7 +39,7 @@
 ##'   outcome variable is \code{"cvddeath_1"}.
 ##' @param name_competing Name of the competing-risk variable or variable
 ##'   prefix. Can be \code{NULL} if there are no competing risks for the
-##'   outcome.
+##'   outcome, such as when the outcome is all-cause mortality.
 ##' @param name_censoring Name of the censoring variable or variable prefix.
 ##'   Can be \code{NULL} if all subjects are uncensored; that is, if the
 ##'   minimum potential follow-up time is longer than the maximum value of

@@ -2,7 +2,7 @@
 % Please edit documentation in R/print.stratified_rtmle.R
 \name{print.stratified_rtmle}
 \alias{print.stratified_rtmle}
-\title{Print stratified rtmle analyses}
+\title{Print rtmle analyses by subgroup defined by a stratifying variable}
 \usage{
 \method{print}{stratified_rtmle}(x, ...)
 }
@@ -16,7 +16,7 @@ as \code{targets}, \code{reference}, and \code{digits}.}
 The input object, invisibly.
 }
 \description{
-Prints the number of participants and the estimates for each stratum.
+Prints the number of participants and the estimates for each subgroup.
 }
 \examples{
 data(rtmle_object)

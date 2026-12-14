@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Sep 23 2024 (16:42) 
 ## Version: 
-## Last-Updated: Dec 10 2026 (11:38) 
+## Last-Updated: Dec 11 2026 (16:20) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 197
+##     Update #: 199
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -14,11 +14,10 @@
 #----------------------------------------------------------------------
 ## 
 ### Code:
-##' Fit a penalized regression with PICASSO
+##' Nuisance-parameter learner based on picasso
 ##'
-##' Fit a model with a lasso, MCP, or SCAD penalty using
-##' \code{\link[picasso]{picasso}}. Supply this learner to
-##' \code{\link{run_rtmle}} or call it directly to predict from a data set.
+##' Learn nuisance-parameter models with a lasso, MCP, or SCAD penalty using
+##' \code{\link[picasso]{picasso}}.
 ##'
 ##' @param character_formula The model formula as a character string.
 ##' @param data Data used to fit the model. Rows with missing model variables

@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 29 2024 (10:44) 
 ## Version: 
-## Last-Updated: Nov 18 2026 (16:49) 
+## Last-Updated: Dec 14 2026 (16:02) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 221
+##     Update #: 222
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -16,7 +16,7 @@
 ### Code:
 #' Summarize rtmle estimates
 #'
-#' For each target in the object, summarizes risk estimates and their 95%
+#' For each target in the object, summarizes risk estimates and their 95\%
 #' confidence limits. If a target includes multiple regimes, the summary also
 #' includes risk differences and risk ratios.
 #'

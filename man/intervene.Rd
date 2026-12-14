@@ -18,14 +18,12 @@ and including this node are applied.}
 \value{
 A copy of \code{data} with regime treatment values applied.
 Binary factor values in the intervention table are coerced to the type of
-the corresponding data column, so integer treatment histories are handled
-in the same way as factor histories.
+the corresponding data column.
 }
 \description{
-This is the default function used by \code{\link{regime}}. It is also a
-convenient starting point inside a user-defined intervention function:
-first apply the nominal regime values, then replace treatment values for
-rows governed by a history-dependent rule.
+This is the default function used by \code{\link{regime}}. It can also be
+used as a starting point for a user-defined intervention function, where treatment values
+are governed by a history-dependent rule.
 }
 \examples{
 observed <- data.table::data.table(A_0 = c(0L, 1L), A_1 = c(0L, 0L))

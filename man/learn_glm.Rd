@@ -28,7 +28,7 @@ have been set according to a regime.}
 learner. Use \code{"NONE"} to fit an intercept-only model that predicts
 the mean outcome.}
 
-\item{maxit}{Number of iterations passed to \code{\link[stats]{glm.fit}}
+\item{maxit}{Maximum number of iterations passed to \code{\link[stats]{glm.fit}}
 and \code{\link[speedglm]{speedglm.wfit}}.}
 
 \item{save_fitted_objects}{Logical. If \code{TRUE}, store the 

@@ -2,7 +2,7 @@
 % Please edit documentation in R/learn_picasso.R
 \name{learn_picasso}
 \alias{learn_picasso}
-\title{Fit a penalized regression with PICASSO}
+\title{Nuisance-parameter learner based on picasso}
 \usage{
 learn_picasso(
   character_formula,
@@ -70,9 +70,8 @@ A list with \code{predicted_values} in the row order of
   conditional means.
 }
 \description{
-Fit a model with a lasso, MCP, or SCAD penalty using
-\code{\link[picasso]{picasso}}. Supply this learner to
-\code{\link{run_rtmle}} or call it directly to predict from a data set.
+Learn nuisance-parameter models with a lasso, MCP, or SCAD penalty using
+\code{\link[picasso]{picasso}}.
 }
 \examples{
 if (requireNamespace("picasso", quietly = TRUE)) {

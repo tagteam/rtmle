@@ -1,4 +1,4 @@
-#' Fit an rtmle analysis separately by stratum
+#' Fit an rtmle analysis separately by subgroups of patients
 #'
 #' Split participants by a baseline covariate and fit the analysis separately
 #' in each group.
@@ -15,15 +15,11 @@
 #'   are grouped by their observed values.
 #' @param ... Arguments passed to \code{\link{run_rtmle}}, such as
 #'   \code{learner}, \code{estimator}, and \code{time_horizon}.
-#' @details Empty factor levels and intervals are skipped. Participants with
-#'   missing values or values outside the specified intervals are excluded with
-#'   a warning. The function also warns when there are more than 20 nonempty
-#'   strata or when a stratum contains fewer than 30 participants.
-#'   With age breaks at 50 and 65, a participant aged 65 is included in
-#'   the interval ending at 65. The regressions still use the original age
+#' @details Uses \code{run_rtmle} within each subgroup.
+#'   The regressions still use the original subgroup
 #'   variable if the formulas include it.
 #' @return An object of class \code{stratified_rtmle}, a named list containing
-#'   one fitted \code{rtmle} object per stratum. The attributes \code{variable},
+#'   one fitted \code{rtmle} object per subgroup. The attributes \code{variable},
 #'   \code{breaks} (when supplied), and \code{counts} give the column name,
 #'   interval boundaries, and participant counts, respectively.
 #' @seealso \code{\link{subset.rtmle}}, \code{\link{run_rtmle}},

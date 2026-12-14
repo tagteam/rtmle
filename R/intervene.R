@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul  3 2024 (13:46) 
 ## Version: 
-## Last-Updated: maj 21 2026 (08:35) 
-##           By: Thomas Alexander Gerds
-##     Update #: 27
+## Last-Updated: Dec 11 2026 (16:09) 
+##           By: Johan Sebastian Ohlendorff
+##     Update #: 30
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -16,10 +16,9 @@
 ### Code:
 #' Apply the static treatment values in an intervention table
 #'
-#' This is the default function used by \code{\link{regime}}. It is also a
-#' convenient starting point inside a user-defined intervention function:
-#' first apply the nominal regime values, then replace treatment values for
-#' rows governed by a history-dependent rule.
+#' This is the default function used by \code{\link{regime}}. It can also be
+#' used as a starting point for a user-defined intervention function, where treatment values
+#' are governed by a history-dependent rule.
 #'
 #' @param data The current history data.
 #' @param intervention_table Long-format intervention table supplied by
@@ -28,8 +27,7 @@
 #'   and including this node are applied.
 #' @return A copy of \code{data} with regime treatment values applied.
 #' Binary factor values in the intervention table are coerced to the type of
-#' the corresponding data column, so integer treatment histories are handled
-#' in the same way as factor histories.
+#' the corresponding data column.
 #' @seealso \code{\link{regime}}
 #' @examples
 #' observed <- data.table::data.table(A_0 = c(0L, 1L), A_1 = c(0L, 0L))

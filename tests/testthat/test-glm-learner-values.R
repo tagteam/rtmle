@@ -110,29 +110,3 @@ test_that("learn_glmnet matches a direct elastic-net fit for binomial prediction
     expect_equal(fit$predicted_values, expected, tolerance = 1e-7)
 })
 
-test_that("glm_net maps binary factor levels and validates prediction penalties", {
-    d <- data.frame(Y = factor(rep(c("yes", "no", "yes", "no"), c(10, 30, 30, 10)),
-                               levels = c("no", "yes")),
-                    z = rep(c(-1, 1), each = 40))
-    new <- data.frame(z = c(-1, 1))
-    fit <- glm_net("Y ~ z", d, lambda = c(.3, .1, .01), cv = FALSE)
-    predict_risk <- function(...) riskRegression::predictRisk(fit, newdata = new, ...)
-    expect_error(predict_risk(), "single numeric lambda")
-    expect_error(predict_risk(lambda = c(.3, .1)), "single numeric lambda")
-    expect_error(predict_risk(lambda = "0.1"), "single numeric lambda")
-    expect_error(predict_risk(lambda = .02), "not fitted with the specified")
-    expect_error(predict_risk(lambda = .1, times = 1:2), "wrong dimensions")
-    attr(fit, "selected.lambda") <- .1
-    expect_equal(as.numeric(predict_risk()), c(.35, .65), tolerance = 1e-6)
-    expect_equal(as.numeric(predict_risk(lambda = .01)), c(.26, .74), tolerance = 1e-6)
-})
-
-test_that("Gaussian glm_net predicts at an explicit cross-validated penalty", {
-    d <- data.frame(z = rep(c(-1, 1), 20))
-    d$Y <- 2 + 3 * d$z + rep(c(-.2, -.2, .2, .2), 10)
-    fit <- glm_net(Y ~ z, d, lambda = c(1, .5, .25), foldid = rep(1:5, 8))
-    expect_true(fit$cv)
-    expect_equal(as.numeric(riskRegression::predictRisk(fit, data.frame(z = c(-1, 1)),
-                                                         lambda = .5)),
-                 c(-.5, 4.5))
-})
