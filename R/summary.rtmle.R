@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 29 2024 (10:44) 
 ## Version: 
-## Last-Updated: Dec 14 2026 (16:02) 
+## Last-Updated: Dec 16 2026 (15:13) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 222
+##     Update #: 223
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -222,7 +222,7 @@ summary.rtmle <- function(object,analysis = "Main_analysis",targets,reference = 
                             risk_ratio_boot_upper <- exp(log(risk_ratio_estimate) + tq * cheap_scale * sqrt(cheap_log_variance))
                             data.table::set(e1,j = "Bootstrap_lower",value = c(risk_difference_boot_lower,risk_ratio_boot_lower))
                             data.table::set(e1,j = "Bootstrap_upper",value = c(risk_difference_boot_upper,risk_ratio_boot_upper))
-                            data.table::set(e1,j = "Bootstrap_standard_error",value = c(sqrt(cheap_variance),sqrt(cheap_log_variance)))
+                            data.table::set(e1,j = "Bootstrap_standard_error",value = cheap_scale * c(sqrt(cheap_variance),sqrt(cheap_log_variance)))
                         }
                         if (analysis != "Main_analysis"){
                             data.table::set(e1,j = subset_variable,value = analysis_levels[[level]])
