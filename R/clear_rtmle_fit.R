@@ -17,7 +17,7 @@
 clear_rtmle_fit <- function(x) {
     clear_fitted_components <- function(value) {
         if (!is.list(value)) return(value)
-        if (!is.null(names(value))) {
+        if (is.character(value[["formula"]]) || inherits(value[["formula"]], "formula")) {
             value <- value[!names(value) %chin% c("fit", "fit_summary")]
         }
         lapply(value, clear_fitted_components)
