@@ -1,98 +1,135 @@
-# The order within a cohort is L_0, A_0, C_1, L_1, A_1, C_2, Y_2.
-# L_1 is affected by A_0 and confounds the effect of A_1 on Y_2.
-data_generating_mechanism <- function() {
-    list(
-        baseline = function(n) runif(n, -1, 1),
-        g0 = function(l0) plogis(-0.2 + 0.9 * l0),
-        l1 = function(l0, a0) plogis(-0.1 + 0.7 * l0 - 0.6 * a0),
-        g1 = function(l0, a0, l1) plogis(-0.9 + 0.5 * l0 + 1.6 * a0 + 0.6 * l1),
-        censor1 = function(l0, a0) plogis(-2 + 0.6 * l0 + 0.8 * a0),
-        censor2 = function(l0, a0, l1, a1) {
-            plogis(-2.2 + 0.4 * l0 + 0.3 * a0 + 0.6 * l1 + 0.8 * a1)
-        },
-        outcome = function(l0, a0, l1, a1) {
-            plogis(-1 + 0.8 * l0 - 0.4 * a0 + 0.9 * l1 - 0.6 * a1)
-        }
-    )
+# Draw once so the same individuals can be followed under several interventions.
+draw_population <- function(n, setting = "original") {
+    data.frame(L_0 = if (setting == "normal") rnorm(n) else runif(n, -1, 1),
+               u0 = runif(n), c1 = runif(n), y1 = runif(n),
+               l1 = if (setting == "normal") rnorm(n) else runif(n),
+               u1 = runif(n), combo = runif(n), c2 = runif(n), y2 = runif(n))
 }
 
-simulate_cohort_data <- function(rep_id, n, dgm) {
-    L_0 <- dgm$baseline(n)
-    A_0 <- rbinom(n, 1, dgm$g0(L_0))
-    L_1 <- rbinom(n, 1, dgm$l1(L_0, A_0))
-    A_1 <- rbinom(n, 1, dgm$g1(L_0, A_0, L_1))
-    Y_2 <- rbinom(n, 1, dgm$outcome(L_0, A_0, L_1, A_1))
-    lost1 <- rbinom(n, 1, dgm$censor1(L_0, A_0)) == 1
-    lost2 <- rbinom(n, 1, dgm$censor2(L_0, A_0, L_1, A_1)) == 1
-    C_1 <- ifelse(lost1, "censored", "uncensored")
-    C_2 <- ifelse(lost1, NA_character_, ifelse(lost2, "censored", "uncensored"))
+# Departure occurs when U <= delta * (1 - g) / (g + delta * (1 - g)).
+departure_cutoff <- function(u, g) (u / (1 - u)) * (g / (1 - g))
 
-    # Apply censoring to the fully generated trajectories.
-    Y_1 <- ifelse(lost1, NA_integer_, 0L)
-    L_1[lost1] <- A_1[lost1] <- NA_integer_
-    Y_2[lost1 | lost2] <- NA_integer_
-    list(rep_id = rep_id,
-         data = data.frame(id = seq_len(n), L_0, A_0, L_1, A_1, C_1, C_2, Y_1, Y_2))
-}
+data_generating_mechanism <- function(n, setting = c("original", "normal"),
+                                      intervention = c("observed", "never", "always",
+                                                       "baseline", "followup", "SGLT2", "DPP4"),
+                                      delta = 1, calibration_target = NULL,
+                                      censoring = intervention == "observed",
+                                      dual = intervention %in% c("SGLT2", "DPP4"),
+                                      population = draw_population(n, setting)) {
+    setting <- match.arg(setting)
+    intervention <- match.arg(intervention)
+    n <- nrow(population)
+    L_0 <- population$L_0
+    cutoff0 <- departure_cutoff(population$u0, plogis(-0.2 + 0.9 * L_0))
+    if (!is.null(calibration_target)) delta <- 0
+    A_0 <- switch(intervention,
+        observed = as.integer(cutoff0 > 1),
+        baseline = as.integer(cutoff0 > delta),
+        never =, DPP4 = rep(0L, n),
+        rep(1L, n))
 
-# Integrate the binary variables exactly given the simulated L_0.
-mix <- function(p, zero, one) (1 - p) * zero + p * one
+    lost <- censoring & population$c1 < plogis(-2 + 0.6 * L_0 + 0.8 * A_0)
+    C_1 <- ifelse(lost, "censored", "uncensored")
+    Y_1 <- as.integer(population$y1 < plogis(-2.5 + 0.6 * L_0 - 0.35 * A_0))
+    Y_1[lost] <- NA_integer_
 
-true_initiator_risks <- function(l0, dgm) {
-    # Weighting by g0 gives the distribution of L_0 among initiators.
-    risk <- function(a) {
-        y <- mix(dgm$l1(l0, a), dgm$outcome(l0, a, 0, a), dgm$outcome(l0, a, 1, a))
-        weighted.mean(y, dgm$g0(l0))
-    }
-    never <- risk(0)
-    always <- risk(1)
-    c(risk_never = never, risk_always = always, RD_always_minus_never = always - never)
-}
+    # Only uncensored survivors reach the second treatment decision.
+    i <- which(Y_1 == 0L)
+    l0 <- L_0[i]
+    a0 <- A_0[i]
+    eta <- -0.1 + 0.7 * l0 - 0.6 * a0
+    l1 <- if (setting == "normal") eta + population$l1[i] else as.integer(population$l1[i] < plogis(eta))
+    L_1 <- rep(NA_real_, n)
+    L_1[i] <- l1
 
-true_incremental <- function(l0, dgm, policy, include_baseline) {
-    # delta multiplies the odds of A = 0 while still on the all-ones plan.
-    shift <- function(g, delta) g / (g + delta * (1 - g))
-    g0 <- dgm$g0(l0)
-    l_off <- dgm$l1(l0, 0)
-    l_on <- dgm$l1(l0, 1)
-    g10 <- dgm$g1(l0, 1, 0)
-    g11 <- dgm$g1(l0, 1, 1)
-    initiation <- function(delta) if (include_baseline) shift(g0, delta) else 1
-    departure <- function(delta) {
-        continuation <- mix(l_on, shift(g10, delta), shift(g11, delta))
-        mean(1 - initiation(delta) * continuation)
-    }
-
-    # The default observed benchmark counts a switch from either initial
-    # treatment for follow-up only, and any departure from (1,1) otherwise.
-    benchmark <- if (include_baseline) {
-        departure(1)
+    if (dual) {
+        s <- plogis(-1.5 + 1.9 * a0 - .3 * l1)
+        d <- pmin(1 - s, plogis(.25 - 1.9 * a0 + .25 * l1))
+        g <- ifelse(a0 == 1, s, d)
     } else {
-        start_later <- mix(l_off, dgm$g1(l0, 0, 0), dgm$g1(l0, 0, 1))
-        stop_later <- 1 - mix(l_on, g10, g11)
-        mean(mix(g0, start_later, stop_later))
+        g <- plogis(-0.9 + 0.5 * l0 + 1.6 * a0 + 0.6 * l1)
     }
-    goal <- (1 - policy$reduction) * benchmark
-    root <- uniroot(function(log_delta) departure(exp(log_delta)) - goal,
-                    c(-20, 20), tol = 1e-11)
-    delta <- exp(root$root)
-    stopifnot(abs(departure(delta) - goal) < 1e-9)
+    cutoff1 <- departure_cutoff(population$u1[i], g)
+    if (!is.null(calibration_target)) {
+        # Under full adherence, find the first multiplier causing departure.
+        cutoff <- rep(Inf, n)
+        cutoff[i] <- cutoff1
+        if (intervention == "baseline") cutoff <- pmin(cutoff0, cutoff)
+        multiplier <- unname(quantile(cutoff, calibration_target, type = 1))
+        if (!is.finite(multiplier)) stop("Unattainable departure risk.")
+        return(multiplier)
+    }
 
-    # After non-initiation, A_1 follows the original treatment law.
-    risk <- function(delta) {
-        given_history <- function(a0, l1) {
-            g <- dgm$g1(l0, a0, l1)
-            q <- if (a0 == 1) shift(g, delta) else g
-            mix(q, dgm$outcome(l0, a0, l1, 0), dgm$outcome(l0, a0, l1, 1))
-        }
-        on <- mix(l_on, given_history(1, 0), given_history(1, 1))
-        if (!include_baseline) return(mean(on))
-        off <- mix(l_off, given_history(0, 0), given_history(0, 1))
-        mean(mix(initiation(delta), off, on))
+    if (dual) {
+        # Among departures, sample the other drug alone, both, or neither.
+        adhere <- cutoff1 > delta
+        other <- ifelse(a0 == 1, d, s) / (1 - g)
+        u <- population$combo[i]
+        both <- u >= other & u < other + (1 - other) * plogis(-.4 + .8 * l1)
+        s1 <- as.integer(ifelse(adhere, a0 == 1, both | (u < other & a0 == 0)))
+        d1 <- as.integer(ifelse(adhere, a0 == 0, both | (u < other & a0 == 1)))
+        p_c <- plogis(-2 + .4 * l0 + .3 * a0 + .6 * l1 + .7 * s1 - .5 * d1)
+        p_y <- plogis(-1 + .8 * l0 - .3 * a0 + .9 * l1 - .7 * s1 - .2 * d1)
+    } else {
+        # After non-initiation, treatment follows its observed conditional law.
+        a1 <- switch(intervention,
+            never = rep(0L, length(i)), always = rep(1L, length(i)),
+            as.integer(cutoff1 > ifelse(a0 == 1, delta, 1)))
+        p_c <- plogis(-2.2 + .4 * l0 + .3 * a0 + .6 * l1 + .8 * a1)
+        p_y <- plogis(-1 + .8 * l0 - .4 * a0 + .9 * l1 - .6 * a1)
     }
-    usual <- risk(1)
-    fixed <- risk(policy$delta)
-    calibrated <- risk(delta)
+
+    lost <- censoring & population$c2[i] < p_c
+    C_2 <- rep(NA_character_, n)
+    C_2[i] <- ifelse(lost, "censored", "uncensored")
+    Y_2 <- rep(NA_integer_, n)
+    Y_2[i[!lost]] <- as.integer(population$y2[i][!lost] < p_y[!lost])
+    out <- data.frame(id = seq_len(n), L_0, C_1, Y_1, L_1, C_2, Y_2)
+    if (dual) {
+        out$SGLT2_0 <- A_0
+        out$DPP4_0 <- 1L - A_0
+        out$SGLT2_1 <- out$DPP4_1 <- NA_integer_
+        out$SGLT2_1[i] <- s1
+        out$DPP4_1[i] <- d1
+    } else {
+        out$A_0 <- A_0
+        out$A_1 <- NA_integer_
+        out$A_1[i] <- a1
+    }
+    out
+}
+
+mortality <- function(d, among = TRUE) {
+    died <- d$Y_1 == 1 | d$Y_2 == 1
+    mean(died[among])
+}
+
+true_initiator_risks <- function(population, dgm) {
+    observed <- dgm(population = population)
+    never <- dgm(population = population, intervention = "never")
+    always <- dgm(population = population, intervention = "always")
+
+    initiators <- observed$A_0 == 1
+    risk_never <- mortality(never, initiators)
+    risk_always <- mortality(always, initiators)
+    c(risk_never = risk_never, risk_always = risk_always,
+      RD_always_minus_never = risk_always - risk_never)
+}
+
+true_incremental <- function(population, dgm, policy, include_baseline) {
+    observed <- dgm(population = population, censoring = FALSE)
+    benchmark <- with(observed, if (include_baseline) {
+        mean(A_0 == 0 | (Y_1 == 0 & A_1 == 0))
+    } else {
+        mean(Y_1 == 0 & A_1 != A_0)
+    })
+    goal <- (1 - policy$reduction) * benchmark
+    plan <- if (include_baseline) "baseline" else "followup"
+    cohort <- function(delta) dgm(population = population, intervention = plan, delta = delta)
+    delta <- dgm(population = population, intervention = plan, calibration_target = goal)
+    usual <- mortality(cohort(1))
+    fixed <- mortality(cohort(policy$delta))
+    calibrated <- mortality(cohort(delta))
     c(risk_usual = usual, risk_fixed = fixed, risk_calibrated = calibrated,
       RD_fixed = fixed - usual, RD_calibrated = calibrated - usual,
       delta = delta, benchmark = benchmark, calibration_target = goal)

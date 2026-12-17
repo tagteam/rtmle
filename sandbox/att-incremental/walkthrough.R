@@ -4,13 +4,13 @@ source("simulation.R")
 pkgload::load_all("../..", export_all = FALSE, helpers = FALSE,
                   attach_testthat = FALSE, quiet = TRUE)
 
-# Shared inputs for all three scenarios
+# Shared inputs for all four scenarios
 set.seed(20261214)
-dgm <- data_generating_mechanism()
+setting <- "original" # or "normal"
+dgm <- function(n, ...) data_generating_mechanism(n, setting, ...)
 policy <- list(delta = 0.5, reduction = 0.2)
-truth_population <- dgm$baseline(20000L)
-cohort <- simulate_cohort_data(rep_id = 1L, n = 1000L, dgm = dgm)
-d <- cohort$data
+truth_population <- draw_population(20000L, setting)
+d <- dgm(1000L)
 
 prepared <- rtmle::rtmle_init(0:2, "id", name_outcome = "Y", name_censoring = "C")
 prepared <- rtmle::add_wide_data(
@@ -68,10 +68,9 @@ print(summary(followup_fit))
 
 # 4. Compare separately calibrated SGLT2-only and DPP4-only plans.
 source("dual.R")
-dual_dgm <- dual_mechanism(dgm)
 dual_policy <- c(SGLT2 = .2, DPP4 = .2)
-dual_truth <- true_dual(truth_population, dual_dgm, dual_policy)
-d <- simulate_dual(1L, 1000L, dual_dgm)$data
+dual_truth <- true_dual(truth_population, dgm, dual_policy)
+d <- dgm(1000L, dual = TRUE)
 x <- rtmle::rtmle_init(0:2, "id", name_outcome = "Y", name_censoring = "C")
 x <- rtmle::add_wide_data(x, outcome_data = d[c("id", "Y_1", "Y_2", "C_1", "C_2")],
     timevar_data = list(SGLT2 = d[c("id", "SGLT2_0", "SGLT2_1")],
