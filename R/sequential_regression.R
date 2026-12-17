@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Sep 30 2024 (14:30)
 ## Version:
-## Last-Updated: nov 18 2026 (14:19) 
-##           By: Thomas Alexander Gerds
-##     Update #: 648
+## Last-Updated: Dec 16 2026 (09:51) 
+##           By: Johan Sebastian Ohlendorff
+##     Update #: 652
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -23,8 +23,13 @@ sequential_regression <- function(x,
                                   seed = seed,
                                   progressbar,
                                   save_fitted_objects = FALSE){
-    time_node = Target = Regime = Time_horizon = Estimator = Estimate = Target_parameter = Standard_error = Lower = Upper = rtmle_predicted_outcome = NULL
+    rtmle_predicted_outcome <- NULL
     N <- NROW(x$prepared_data)
+    population <- target_population(x, target_name, regime_name, estimator)
+    if (!is.null(x$regimes[[regime_name]]$incremental)) {
+        return(incremental_tmle(x, target_name, regime_name, time_horizon,
+                                population, learner, seed, save_fitted_objects))
+    }
     # for multi-factor interventions, the intervention_table is in long format 
     # hence removing NA values for those variables that
     # are not intervened on at time note k does not remove other variables
@@ -131,6 +136,12 @@ sequential_regression <- function(x,
             if (any(fit_last_interval[!is.na(fit_last_interval)] >= 1)) fit_last_interval <- pmin(fit_last_interval,x$tuning_parameters$prediction_range[2])
             # TMLE update step
             ipos <- x$regimes[[regime_name]]$ipw_last_nodes[k]
+            if (is.na(ipos)) {
+                # With baseline assignment only and no censoring, the
+                # baseline probability still applies at subsequent nodes.
+                previous <- na.omit(x$regimes[[regime_name]]$ipw_last_nodes[seq_len(k)])
+                if (length(previous)) ipos <- previous[[length(previous)]]
+            }
             inverse_probability_weights <- x$regimes[[regime_name]]$cumulative_intervention_probs[,ipos]
             # weight truncation
             if (is.numeric(x$tuning_parameters$weight_truncation)){
@@ -138,6 +149,9 @@ sequential_regression <- function(x,
                                                          x$tuning_parameters$weight_truncation[2]),
                                                     x$tuning_parameters$weight_truncation[1])
             }
+            # Scale the weights if ATT analysis
+            if (!is.null(population$ratio))
+                inverse_probability_weights <- inverse_probability_weights / population$ratio
             # the column names A_1,B_1,E_1 of the intervention_match table are made with paste
             # in function intervention_probabilities
             ## intervention_node_name <- paste(intervention_table[time_node == k-1]$variable,collapse = ",")
@@ -223,17 +237,47 @@ sequential_regression <- function(x,
             j = "rtmle_predicted_outcome",
             value = x$prepared_data[[paste0(x$names$outcome,"_",k)]][which(!(outcome_free_and_uncensored))])
     }
-    target_parameter <- "Risk"
+    predictions <- x$prepared_data$rtmle_predicted_outcome
+    risk <- mean(predictions[population$member])
     # g-formula and tmle estimator
     ic <- if (estimator == "g-formula") {
         rep(NA_real_, N)
     } else {
         x$IC[[target_name]][[regime_name]][[label_time_horizon]] +
-            x$prepared_data$rtmle_predicted_outcome - mean(x$prepared_data$rtmle_predicted_outcome)
+            population$member * (predictions - risk) / mean(population$member)
     }
-    SE = sqrt(stats::var(ic)/N)
+    x$prepared_data[,rtmle_predicted_outcome := NULL]
+    if (progressbar){cat("\n")}
+    store_risk(x, target_name, regime_name, time_horizon, estimator, risk, ic)
+}
+
+## Find ATT population at baseline (iniators)
+target_population <- function(x, target_name, regime_name, estimator) {
+    group <- x$targets[[target_name]]$treatment_group
+    if (is.null(group)) return(list(member = rep(TRUE, nrow(x$prepared_data))))
+    regime <- x$regimes[[regime_name]]
+    tab <- regime$intervention_table
+    baseline <- tab$variable[tab$time_node == 0 & !is.na(tab$value)]
+    observed <- x$prepared_data[[baseline]]
+    member <- observed %in% group
+    if (anyNA(observed) || !any(member))
+        stop("Baseline treatment must be observed and treatment_group must be nonempty.")
+    if (estimator == "g-formula") return(list(member = member))
+    # For binary treatment, the group probability is either the fitted
+    # probability of matching the baseline rule or its complement.
+    match <- regime$intervention_match[, baseline] == 1
+    g <- regime$intervention_probs[, baseline]
+    probability <- ifelse(member == match, g, 1 - g)
+    list(member = member, ratio = probability / mean(member))
+}
+
+store_risk <- function(x, target_name, regime_name, time_horizon, estimator, risk, ic) {
+    Target = Regime = Time_horizon = Estimator = Estimate = Target_parameter = Standard_error = Lower = Upper = NULL
+    label_time_horizon <- paste0("time_horizon_",time_horizon)
+    target_parameter <- "Risk"
+    SE = sqrt(stats::var(ic)/length(ic))
     x$estimate[["Main_analysis"]][Target == target_name & Regime ==  regime_name & Time_horizon == time_horizon & Target_parameter == target_parameter & Estimator == estimator,
-                                  `:=`(Estimate = mean(x$prepared_data$rtmle_predicted_outcome),
+                                  `:=`(Estimate = risk,
                                        Standard_error = SE)]
     x$estimate[["Main_analysis"]][Target == target_name & Regime ==  regime_name & Time_horizon == time_horizon & Target_parameter == target_parameter & Estimator == estimator,
                                   `:=`(Lower = pmax(0,Estimate-stats::qnorm(.975)*SE),
@@ -241,9 +285,6 @@ sequential_regression <- function(x,
     x$IC[[target_name]][[regime_name]][[label_time_horizon]] <- ic
     # clean up for the next run
     data.table::setkey(x$estimate$Main_analysis,Target,Regime,Target_parameter,Time_horizon,Estimator)
-    x$prepared_data[,rtmle_predicted_outcome := NULL]
-    # NOTE if we would return x[] instead of x then x looses its class!
-    if (progressbar){cat("\n")}
     return(x)
 }
 

@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Oct 17 2024 (09:26) 
 ## Version: 
-## Last-Updated: nov 18 2026 (14:20) 
-##           By: Thomas Alexander Gerds
-##     Update #: 616
+## Last-Updated: Dec 16 2026 (09:56) 
+##           By: Johan Sebastian Ohlendorff
+##     Update #: 620
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -140,6 +140,8 @@ intervention_probabilities <- function(x,
             names(actual_intervention_last_nodes) <- paste0("node_",intervention_last_nodes_data$time)
             intervention_last_nodes[names(actual_intervention_last_nodes)] <- actual_intervention_last_nodes
         }
+        incremental <- !is.null(current_regime$incremental)
+        if (incremental) x$regimes[[regime_name]]$alternative_censoring <- NULL
         evaluated_interventions <- list()
         for (task in seq_len(nrow(task_list))){
             k <- task_list[task,time]
@@ -151,6 +153,7 @@ intervention_probabilities <- function(x,
             }
             # prepare data used to fit the models in this time interval 
             current_data <- x$prepared_data[outcome_free_and_uncensored]
+            if (incremental && !nrow(current_data)) next
             # Evaluate a user-defined intervention once per node. A custom
             # intervention function requests an adherence model; optional
             # adherence_model_strata only controls whether that model is fit
@@ -315,6 +318,18 @@ intervention_probabilities <- function(x,
                     reuse_fit <- x$models[[paste0("time_",k)]][[task_list[task,type]]][[task_list[task,variable]]][c("fit","fit_summary")]
                 }
             }
+            # Incremental interventions retain the observed past. Predict
+            # censoring under both treatment actions in a single call to the learner.
+            both_actions <- incremental && length(current_regime$treatment_variables) == 1L &&
+                task_list[task,type] == "censoring"
+            if (incremental) {
+                if (both_actions) {
+                    v <- intervention_table[time_node == k][["variable"]]
+                    intervened_data <- incremental_actions(current_data, v, intervention$data[[v]])
+                } else {
+                    intervened_data <- current_data
+                }
+            }
             predicted_values <- rep(NA_real_, NROW(current_data))
             fitted_objects <- list()
             fit_summaries <- list()
@@ -327,7 +342,7 @@ intervention_probabilities <- function(x,
                     learner = learner,
                     formula = current_formula,
                     data = current_data[group_rows],
-                    intervened_data = intervened_data[group_rows],
+                    intervened_data = if (both_actions) intervened_data else intervened_data[group_rows],
                     id_variable = x$names$id,
                     minority_threshold = x$tuning_parameters$minority_threshold,
                     seed = seed,
@@ -335,7 +350,13 @@ intervention_probabilities <- function(x,
                     save_fitted_objects = save_current_fit,
                     reuse_fit = reuse_fit
                 )
-                predicted_values[group_rows] <- nuisance_fit$predicted_values
+                if (both_actions) {
+                    probabilities <- matrix(nuisance_fit$predicted_values, ncol = 2L)
+                    x$regimes[[regime_name]]$alternative_censoring[[task_variable]] <- probabilities[, 2L]
+                    predicted_values <- probabilities[, 1L]
+                } else {
+                    predicted_values[group_rows] <- nuisance_fit$predicted_values
+                }
                 # Keep a named element even when a learner does not return a
                 # fit summary (for example learn_xgboost()). Assigning with
                 # [[ ]] would drop a NULL and make a successful fit look as if
@@ -427,7 +448,9 @@ intervention_probabilities <- function(x,
                             current_formula))
             }
             if (fitted && length(predicted_values) > 0 &&
-                all(predicted_values == 0)){
+                all(predicted_values == 0) &&
+                !(incremental && task_list[task,type] != "censoring" &&
+                  (k > 0 || isTRUE(current_regime$incremental$include_baseline)))){
                 stop(paste0("Nuisance parameter model predictions are exactly zero:\n",
                             current_formula))
             }

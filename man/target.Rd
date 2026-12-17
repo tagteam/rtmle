@@ -4,7 +4,7 @@
 \alias{target}
 \title{Define a target parameter}
 \usage{
-target(x, name, regimes, estimator, ...)
+target(x, name, regimes, estimator, ..., treatment_group = NULL)
 }
 \arguments{
 \item{x}{An \code{rtmle} object as returned by \code{\link{rtmle_init}}.}
@@ -17,6 +17,13 @@ target(x, name, regimes, estimator, ...)
 Set the estimator used for fitting in \code{\link{run_rtmle}}.}
 
 \item{...}{Not used.}
+
+\item{treatment_group}{Optional value of the observed baseline treatment
+when specifying \code{name = "outcome_risk_among_initiators"}.
+Rather than averaging over all participants in the last step of standardization,
+it averages over participants who initiated treatment at baseline. Contrasts
+corresponds the average treatment effect among initiators, corresponding to the
+ATT when only baseline treatment is intervened upon.}
 }
 \value{
 The modified \code{rtmle} object.
@@ -37,6 +44,8 @@ x <- regime(x, name = "Never_A",
 x <- target(x, name = "Outcome_risk",
             regimes = c("Always_A", "Never_A"),
             estimator = "tmle")
+# summary() subtracts the first regime from the second.
+x <- target(x, "outcome_risk_among_initiators", c("Never_A", "Always_A"), treatment_group = 1)
 x$targets
 x$estimator
 }

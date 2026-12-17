@@ -64,8 +64,12 @@ learn_ranger <- function(
                                           data = data,
                                           drop.unused.levels = TRUE,
                                           na.action = na.omit)
-        Y <- as.numeric(model_frame[[1]])
-        if (length(unique(Y)) == 2) probability <- TRUE else probability <- FALSE
+        Y <- model_frame[[1L]]
+        probability <- length(unique(Y)) == 2L && (is.factor(Y) || all(Y %in% 0:1))
+        # predictRisk uses column two. With a numeric response ranger
+        # orders columns by first occurrence, so 1 can come first.
+        if (probability && !is.factor(Y))
+            model_frame[[1L]] <- factor(Y, levels = 0:1)
         if (!inherits(
                  try(
                      fit <- ranger::ranger(formula = stats::formula(character_formula),

@@ -11,13 +11,18 @@
 ##' @param name Name of the regime.
 ##' @param intervention A vector or a data frame (tibble, data table) specifying
 ##'   factor columns with the treatment values dictated by the regime.
+##'   For an incremental intervention, give the name of a
+##'   previously registered static or dynamic regime and specify either
+##'   \code{delta} or \code{calibrate = TRUE}. The new regime copies the
+##'   treatment rule, its arguments, factorization and adherence model strata.
+##'
 ##'   A data frame must contain a time column (for example, \code{time_node})
 ##'   with indices from \code{x$intervention_nodes} and one factor column per
 ##'   treatment, named without its time suffix. Each factor must have two levels.
 ##'   \code{NA} leaves the observed treatment unchanged at that node.
 ##'   The vector version is a shortcut to create the data.frame for regimes that are dictating
 ##'   the same value for all time nodes. It has 
-##'   a single 0/1 value for each element of argument \code{treatment_variables}. 
+##'   a single 0/1 value for each element of argument \code{treatment_variables}.
 ##' @param treatment_variables Names of the treatment variable(s) when
 ##'   \code{intervention} is supplied as a 0/1 vector.
 ##' @param intervene_function A function, or a character string naming one,
@@ -57,12 +62,49 @@
 ##'   models are fitted. Use \code{\link{model_formula}}
 ##'   to change the model predictors. Multiple variables define strata by
 ##'   their combinations.
+##' @param delta Positive multiplier of the conditional odds of departure or adherence.
+##'   By default the odds refer to first departure. A value of 0.5 halves those
+##'   odds and doubles the odds of remaining on the plan. A value of 1
+##'   leaves treatment unchanged at the decisions where it applies.
+##'   Omit for a deterministic regime or when calibrating.
+##' @param include_baseline If \code{TRUE}, apply the same odds multiplier at
+##'   baseline and at later decisions until first departure. Failure to start
+##'   the prescribed treatment counts as departure at time zero in both
+##'   the calibration target and the reference risk. By default everyone
+##'   starts the prescribed treatment and only later decisions are shifted.
+##' @param odds Which odds \code{delta} multiplies. The default is
+##'   \code{"departure"}. Use \code{"adherence"} to specify or report the
+##'   reciprocal multiplier for remaining on the plan. Calibration targets
+##'   always refer to the cumulative risk of first departure.
+##' @param calibrate Estimate a common multiplier at each requested horizon.
+##' @param calibration_target A proportion on the 0 to 1 scale. For
+##'   \code{calibration_type = "absolute"}, 0.2 specifies a 20 percent
+##'   cumulative risk of departure. For \code{"relative"}, 0.2 specifies
+##'   a 20 percent reduction from the reference risk.
+##' @param calibration_type Either \code{"absolute"} or \code{"relative"}.
+##' @param calibration_reference Reference for a relative reduction.
+##'   The benchmark is the cumulative risk of first departure by the
+##'   requested horizon in the population specified by \code{\link{target}}.
+##'   By default this is the full cohort. With \code{treatment_group = 1},
+##'   all three references use participants who initiated treatment 1
+##'   as the target population, even for a comparator regime.
+##'   \code{"observed"} measures departure from each participant's initial
+##'   treatment under observed practice. \code{"common"} compares observed
+##'   treatment with the specified post-baseline schedule regardless of
+##'   initiation. \code{"initiated"} sets baseline treatment as prescribed
+##'   and uses \code{delta = 1} thereafter. With \code{include_baseline = TRUE},
+##'   both \code{"observed"} and \code{"common"} measure observed departures
+##'   from the specified plan starting at baseline. The \code{"initiated"}
+##'   reference then uses \code{delta = 1} from baseline, drawing initial
+##'   treatment from its conditional distribution even within a selected
+##'   treatment group. All three prevent censoring.
 ##' @param ... Leave empty. The former
 ##'   \code{dynamic_propensity_instructions} interface is no longer supported;
 ##'   use \code{adherence_model_strata} instead.
 ##' @return The modified object contains the treatment variables and
 ##'   \code{intervention_table} in \code{x$regimes[[name]]}.
 ##' @details
+##'   A static plan can also be supplied directly.
 ##'   For a dynamic rule, \code{rtmle} constructs a binary adherence response
 ##'   indicating whether the observed treatment agrees with the
 ##'   intervention-updated treatment. \code{adherence_model_strata} controls
@@ -74,6 +116,12 @@
 ##'   be supplied through \code{intervene_function_args}, avoiding a wrapper
 ##'   when a dynamic rule such as \code{\link{treat_unless}} has fixed
 ##'   parameters.
+##'
+##'   For an incremental and/or calibrated regime, define a treatment plan with \code{regime()}.
+##'   Then, use its name as \code{intervention} in a second call to define the incremental regime
+##'   based on that regime.
+##'   The intervention shifts the odds of first departure from the plan,
+##'   with subsequent treatment following its observed conditional distribution.
 ##' @seealso \code{\link{rtmle_init}}, \code{\link{prepare_rtmle_data}},
 ##'   \code{\link{intervention_match}}, \code{\link{target}},
 ##'   \code{\link{model_formula}}, \code{\link{run_rtmle}}
@@ -108,6 +156,14 @@
 ##'     adherence_model_strata = "bleeding"
 ##' )
 ##'
+##' # Halve the odds of departing from the bleeding rule.
+##' x <- regime(x, "shifted", intervention = "A_until_bleeding", delta = 0.5)
+##'
+##' # Calibrate departures from a joint treatment plan to 20 percent.
+##' x <- regime(x, "A_only", c(1, 0), c("A", "B"))
+##' x <- regime(x, "calibrated", intervention = "A_only",
+##'             calibrate = TRUE, calibration_target = 0.2)
+##'
 ##' # Compare always treating with stopping after bleeding recorded
 ##' # before the decision. At the first node, everyone is assigned A.
 ##' data(rtmle_object)
@@ -136,6 +192,20 @@
 ##' x <- model_formula(x)
 ##' x <- run_rtmle(x, targets = "Bleeding rule", time_horizon = 3)
 ##' summary(x, targets = "Bleeding rule")
+##'
+##' # Reduce first departures by 20 percent among initiators.
+##' x <- regime(rtmle_object, "usual", intervention = "Always_A", delta = 1)
+##' x <- regime(x, "reduced", intervention = "Always_A", calibrate = TRUE,
+##'             calibration_type = "relative", calibration_target = 0.2)
+##' # Include non-initiation in a 20 percent reduction for the full cohort.
+##' x <- regime(x, "from_start", intervention = "Always_A", calibrate = TRUE,
+##'             calibration_type = "relative", calibration_target = 0.2,
+##'             include_baseline = TRUE)
+##' x <- target(x, "Full cohort", "from_start")
+##' x <- target(x, "Initiators", c("usual", "reduced"), treatment_group = 1)
+##' x <- model_formula(x)
+##' x <- run_rtmle(x, targets = c("Initiators", "Full cohort"), time_horizon = 3)
+##' summary(x, targets = c("Initiators", "Full cohort"))
 ##' @export
 protocol <- function(x,
                      name,
@@ -145,7 +215,14 @@ protocol <- function(x,
                      multiple_treatment_factorization = "joint",
                      adherence_model_strata = NULL,
                      intervene_function_args = NULL,
-                     ...) {
+                     ...,
+                     delta = NULL,
+                     calibrate = FALSE,
+                     calibration_target = NULL,
+                     calibration_type = c("absolute", "relative"),
+                     calibration_reference = c("observed", "initiated", "common"),
+                     odds = c("departure", "adherence"),
+                     include_baseline = FALSE) {
     dots <- list(...)
     if (length(dots) > 0L) {
         dot_names <- names(dots)
@@ -162,6 +239,31 @@ protocol <- function(x,
         )
     }
     variable <- time_node <- NULL
+    # Inherit only the plan. Fitted probabilities and targeting results
+    # belong to the original regime.
+    plan_name <- NULL
+    if (is.character(intervention) && length(intervention) == 1L &&
+        (missing(treatment_variables) || !intervention %in% c("0", "1"))) {
+        plan_name <- intervention
+        if (!plan_name %in% names(x$regimes))
+            stop("Unknown treatment regime: ", plan_name, ".")
+        if (name == plan_name)
+            stop("Give the incremental regime a different name from its treatment plan.")
+        plan <- x$regimes[[plan_name]]
+        if (!is.null(plan$incremental))
+            stop("The treatment plan must be a non-incremental regime.")
+        if (is.null(delta) && !isTRUE(calibrate))
+            stop("Referencing a treatment regime requires delta or calibrate = TRUE.")
+        if (!missing(treatment_variables) || !missing(intervene_function) ||
+            !missing(intervene_function_args) || !missing(adherence_model_strata) ||
+            !missing(multiple_treatment_factorization))
+            stop("Set the treatment variables, rule, factorization and strata on the original regime.")
+        if (isTRUE(plan$dynamic_intervention)) intervene_function <- plan$intervene_function
+        intervene_function_args <- plan$intervene_function_args
+        multiple_treatment_factorization <- plan$multiple_treatment_factorization
+        adherence_model_strata <- plan$adherence_model_strata
+    }
+
     if (length(multiple_treatment_factorization) != 1L || !is.character(multiple_treatment_factorization) || is.na(multiple_treatment_factorization) ||
         !multiple_treatment_factorization %in% c("joint", "sequential", "independent")) {
         stop("Argument multiple_treatment_factorization must be one of: ", paste(c("joint", "sequential", "independent"), collapse = ", "), ".")
@@ -182,7 +284,11 @@ protocol <- function(x,
     allowed_intervention_node_names <- c(
         "time_node", "intervention_node", "node", "time_grid", "time"
     )
-    if (inherits(intervention, "data.frame")) {
+    if (!is.null(plan_name)) {
+        treatment_variables <- plan$treatment_variables
+        treatment_options <- plan$treatment_options
+        intervention_table <- data.table::copy(plan$intervention_table)
+    } else if (inherits(intervention, "data.frame")) {
         intervention_table <- data.table::copy(intervention)
         data.table::setDT(intervention_table)
         treatment_variables <- names(intervention_table)
@@ -272,13 +378,15 @@ protocol <- function(x,
         }
     }
 
-    intervention_table <- data.table::melt(
-        intervention_table,
-        id.vars = "time_node",
-        variable.name = "variable",
-        value.name = "value",
-        value.factor = TRUE
-    )[, variable := paste0(variable, "_", time_node)]
+    if (is.null(plan_name)) {
+        intervention_table <- data.table::melt(
+            intervention_table,
+            id.vars = "time_node",
+            variable.name = "variable",
+            value.name = "value",
+            value.factor = TRUE
+        )[, variable := paste0(variable, "_", time_node)]
+    }
 
     if (length(intervene_function) > 0L &&
         !(is.function(intervene_function) ||
@@ -317,7 +425,46 @@ protocol <- function(x,
         }
     }
 
+    if (!is.logical(calibrate) || length(calibrate) != 1L || is.na(calibrate))
+        stop("calibrate must be TRUE or FALSE.")
+    if (!is.logical(include_baseline) || length(include_baseline) != 1L || is.na(include_baseline))
+        stop("include_baseline must be TRUE or FALSE.")
+    if (include_baseline && !calibrate && is.null(delta))
+        stop("include_baseline requires delta or calibrate = TRUE.")
+    if (!calibrate && (!is.null(calibration_target) || !missing(calibration_type) ||
+                       !missing(calibration_reference)))
+        stop("Calibration arguments require calibrate = TRUE.")
     x$regimes[[name]] <- NULL
+    if (calibrate || !is.null(delta)) {
+        n_treatments <- length(treatment_variables)
+        if (is.null(plan_name) && length(intervene_function))
+            stop("Supply a static plan directly or register the dynamic rule first and refer to it by name.")
+        if (!n_treatments || anyNA(intervention_table$value) ||
+            !identical(sort(as.integer(intervention_table$time_node)),
+                       rep(x$intervention_nodes, each = n_treatments)))
+            stop("The plan must assign every treatment at every decision node.")
+        calibration_type <- match.arg(calibration_type)
+        if (n_treatments > 1L &&
+            (multiple_treatment_factorization != "joint" || include_baseline ||
+             (calibrate && calibration_type != "absolute")))
+            stop("Incremental treatment combinations require joint factorization, fixed baseline assignment and, when calibrating, an absolute target.")
+        calibration_reference <- match.arg(calibration_reference)
+        if (calibrate) {
+            if (!is.null(delta)) stop("Omit delta when calibrate = TRUE.")
+            if (!is.numeric(calibration_target) || length(calibration_target) != 1L ||
+                !is.finite(calibration_target) || calibration_target < 0 || calibration_target >= 1 ||
+                (calibration_type == "absolute" && calibration_target == 0))
+                stop("Supply a calibration_target between 0 and 1 (0 only for a relative reduction).")
+            if (!include_baseline && calibration_type == "relative" && calibration_reference == "observed" &&
+                (length(intervene_function) || length(unique(intervention_table$value)) > 1L))
+                stop("For a changing plan use calibration_reference = 'common' or 'initiated'.")
+        } else if (!is.numeric(delta) || length(delta) != 1L || !is.finite(delta) || delta <= 0) {
+            stop("delta must be a finite positive number.")
+        }
+        x$regimes[[name]]$incremental <- list(delta = delta, odds = match.arg(odds), calibrate = calibrate,
+            target = calibration_target, type = calibration_type, reference = calibration_reference,
+            include_baseline = include_baseline, plan = plan_name)
+    }
     x$regimes[[name]]$dynamic_intervention <- length(intervene_function) > 0L
     x$regimes[[name]]$intervene_function <- if (length(intervene_function) > 0L) {
         intervene_function

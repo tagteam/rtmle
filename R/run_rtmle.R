@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul  1 2024 (09:11)
 ## Version:
-## Last-Updated: Dec 10 2026 (14:00) 
+## Last-Updated: Dec 17 2026 (10:49) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 658
+##     Update #: 662
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -64,6 +64,12 @@
 #'   before the new analysis is run.
 #'   The \code{"g-formula"} option uses sequential outcome regressions and
 #'   skips the fitting of the treatment and censoring models and the targeting step.
+#'   Calibrated incremental regimes use the \code{"tmle"} option. 
+#'   The calibrated TMLE estimates the odds multiplier that achieves the
+#'   specified risk of first departure from the treatment regime accounting for competing events
+#'   such as death. It then
+#'   estimates the outcome risk under the calibrated intervention, accounting
+#'   for uncertainty in the estimated multiplier.
 #' @seealso \code{\link{rtmle_init}}, \code{\link{prepare_rtmle_data}},
 #'   \code{\link{regime}}, \code{\link{target}}, \code{\link{model_formula}},
 #'   \code{\link{learn_glm}}, \code{\link{learn_glmnet}},
@@ -220,13 +226,14 @@ run_rtmle <- function(x,
     label_time_horizon <- paste0("time_horizon_",time_horizon)
     x$sequential_outcome_regression <- vector(mode = "list",length(run_these_targets))
     names(x$sequential_outcome_regression) = run_these_targets
-    # initialize influence curve vector
-    x$IC <- stats::setNames(lapply(run_these_targets,function(target_name){
+    # Retain influence curves for previously fitted targets and horizons.
+    new_ic <- stats::setNames(lapply(run_these_targets,function(target_name){
         stats::setNames(lapply(x$targets[[target_name]]$regimes,function(regime_name){
             stats::setNames(lapply(1:length(time_horizon),function(th){
                 numeric(NROW(x$prepared_data))
             }),label_time_horizon)
         }),x$targets[[target_name]]$regimes)}),run_these_targets)
+    x$IC <- utils::modifyList(as.list(x$IC), new_ic)
     # initialize estimate table
     empty_estimate <- data.table::rbindlist(lapply(run_these_targets,function(target_name){
         data.table::rbindlist(lapply(x$targets[[target_name]]$regimes,function(regime_name){
@@ -284,9 +291,28 @@ run_rtmle <- function(x,
             paste(available_regimes, collapse = ", "), "."
         )
     }
+    ## Handle ATT case
+    for (target_name in run_these_targets) {
+        spec <- x$targets[[target_name]]
+        if (!is.null(spec$treatment_group)) {
+            variables <- vapply(x$regimes[spec$regimes], function(r) {
+                tab <- r$intervention_table
+                baseline <- tab$variable[tab$time_node == 0 & !is.na(tab$value)]
+                if (length(baseline) != 1L)
+                    stop("treatment_group requires one treatment assignment at baseline.")
+                baseline
+            }, character(1))
+            if (length(unique(variables)) != 1L)
+                stop("All regimes must assign the same baseline treatment variable.")
+        }
+    }
+    ## Handle incremental interventions
+    incremental <- vapply(x$regimes[run_these_regimes], function(r) !is.null(r$incremental), logical(1))
+    if (any(incremental) && estimator != "tmle")
+        stop("Incremental interventions require estimator = 'tmle'.")
     # use the first regime to store the censoring models
     if (length(x$censoring_use_regime) == 0
-        || !(x$censoring_use_regime %chin% names(x$regimes))){
+        || !(x$censoring_use_regime %chin% run_these_regimes)){
         x$censoring_use_regime <- run_these_regimes[[1]]
     }
     if (estimator == "tmle"){

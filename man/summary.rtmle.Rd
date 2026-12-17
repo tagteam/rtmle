@@ -33,7 +33,11 @@ By default, use the first regime listed when the target was defined.}
 A \code{\link[data.table]{data.table}} with estimates, confidence
   limits, and, when relevant, regime contrasts. The column
   \code{Estimate (CI_95)} displays risks as percentages and risk
-  differences in percentage points.
+  differences in percentage points. For incremental regimes the main
+  analysis also reports \code{delta}. Calibrated regimes include its
+  standard error, the calibration target and the fitted cumulative
+  risk of first departure as proportions. Relative calibration also
+  reports the reference risk.
 }
 \description{
 Summarize rtmle estimates

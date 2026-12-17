@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 29 2024 (10:44) 
 ## Version: 
-## Last-Updated: Dec 14 2026 (16:02) 
+## Last-Updated: Dec 16 2026 (09:49) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 222
+##     Update #: 223
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -35,7 +35,11 @@
 #' @return A \code{\link[data.table]{data.table}} with estimates, confidence
 #'   limits, and, when relevant, regime contrasts. The column
 #'   \code{Estimate (CI_95)} displays risks as percentages and risk
-#'   differences in percentage points.
+#'   differences in percentage points. For incremental regimes the main
+#'   analysis also reports \code{delta}. Calibrated regimes include its
+#'   standard error, the calibration target and the fitted cumulative
+#'   risk of first departure as proportions. Relative calibration also
+#'   reports the reference risk.
 #' @seealso \code{\link{run_rtmle}}, \code{\link{target}},
 #'   \code{\link{cheap_bootstrap}}, \code{\link{plot.rtmle}}
 #' @examples
@@ -127,16 +131,27 @@ summary.rtmle <- function(object,analysis = "Main_analysis",targets,reference = 
     sum <- lapply(targets,function(target_name){
         target <- object$targets[[target_name]]
         regimes <- target$regimes
-        risk <- do.call(rbind,lapply(regimes,function(regime_name){
+        risk <- data.table::rbindlist(lapply(regimes,function(regime_name){
             # to avoid the internal selfdetect problem we take a copy
             e <- data.table::copy(object$estimate[[analysis]][Target == target_name & Regime == regime_name])
+            ## Handle incremental regimes
+            if (analysis == "Main_analysis" && !is.null(object$regimes[[regime_name]]$incremental)) {
+                details <- object$incremental[[target_name]][[regime_name]]
+                for (field in c("delta", "delta_se", "benchmark", "calibration_target", "departure_risk")) {
+                    values <- vapply(paste0("time_horizon_", e$Time_horizon), function(key) {
+                        value <- details[[key]][[field]]
+                        if (is.null(value)) NA_real_ else value
+                    }, numeric(1))
+                    if (any(!is.na(values))) data.table::set(e, j = field, value = unname(values))
+                }
+            }
             e[,"Estimate (CI_95)":= Publish::formatCI(x = outcome_scale(e$Estimate),
                                                       lower = outcome_scale(e$Lower),
                                                       upper = outcome_scale(e$Upper),
                                                       show.x = TRUE,
                                                       digits = digits)]
             e[]
-        }))
+        }), fill = TRUE)
         if (analysis == "Main_analysis"){
             subset_variable <- NULL
         } else{

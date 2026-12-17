@@ -211,6 +211,9 @@ model_formula <- function(x,
                 dynamic_adherence <- regime_specs[[nav]]$dynamic_adherence
                 additional_variables <- NULL
             }
+            # Treatment levels such as "on" and "off" are string literals.
+            if (!nav %in% c("censoring", "outcome") && any(!vv %in% 0:1))
+                vv <- stats::setNames(encodeString(as.character(vv), quote = '"'), names(vv))
             ff <- formalize(timepoint = eval_time,
                             available_names = names(x$prepared_data),
                             name_outcome_variable = names(vv),

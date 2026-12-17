@@ -51,7 +51,14 @@ tmle_update <- function(Y,
     return(Qstar)
 }
 
-
-
-######################################################################
-### tmle_update.R ends here
+# Logistic fluctuation with one or more covariates and no intercept.
+tmle_fluctuation <- function(Y, offset, covariates, rows, new_covariates = covariates) {
+    design <- as.matrix(covariates)[rows, , drop = FALSE]
+    if (!length(design) || !any(design != 0)) return(rep(0, NROW(new_covariates)))
+    fit <- stats::glm.fit(design, Y[rows], offset = offset[rows],
+                         family = stats::quasibinomial(), intercept = FALSE, start = numeric(ncol(design)),
+                         control = stats::glm.control(epsilon = 1e-12, maxit = 100))
+    coefficients <- fit$coefficients
+    coefficients[is.na(coefficients)] <- 0
+    drop(as.matrix(new_covariates) %*% coefficients)
+}

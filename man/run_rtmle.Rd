@@ -82,6 +82,12 @@ If the learner specification differs from the learner used for a
   before the new analysis is run.
   The \code{"g-formula"} option uses sequential outcome regressions and
   skips the fitting of the treatment and censoring models and the targeting step.
+  Calibrated incremental regimes use the \code{"tmle"} option. 
+  The calibrated TMLE estimates the odds multiplier that achieves the
+  specified risk of first departure from the treatment regime accounting for competing events
+  such as death. It then
+  estimates the outcome risk under the calibrated intervention, accounting
+  for uncertainty in the estimated multiplier.
 }
 \examples{
 tau <- 3

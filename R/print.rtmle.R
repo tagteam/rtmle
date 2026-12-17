@@ -176,6 +176,7 @@ print.rtmle <- function(x, ...) {
             "Target_parameter",
             "Time_horizon",
             "Estimator",
+            "delta", "delta_se", "benchmark", "calibration_target", "departure_risk",
             "Estimate (CI_95)"
         )
         subset_variables <- unique(unlist(lapply(

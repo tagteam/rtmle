@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 3 2024 (13:46)
 ## Version:
-## Last-Updated: dec  4 2025 (12:04) 
-##           By: Thomas Alexander Gerds
-##     Update #: 43
+## Last-Updated: Dec 17 2026 (11:08) 
+##           By: Johan Sebastian Ohlendorff
+##     Update #: 46
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -24,6 +24,12 @@
 ##' @param regimes Names of the regime(s) involved in the target parameter.
 ##' @param estimator Optional estimator name recorded on the object.
 ##'   Set the estimator used for fitting in \code{\link{run_rtmle}}.
+##' @param treatment_group Optional value of the observed baseline treatment
+##'   when specifying \code{name = "outcome_risk_among_initiators"}.
+##'   Rather than averaging over all participants in the last step of standardization,
+##'   it averages over participants who initiated treatment at baseline. Contrasts
+##'   corresponds the average treatment effect among initiators, corresponding to the
+##'   ATT when only baseline treatment is intervened upon.
 ##' @param ... Not used.
 ##' @return The modified \code{rtmle} object.
 ##' @seealso \code{\link{regime}}, \code{\link{model_formula}},
@@ -39,6 +45,8 @@
 ##' x <- target(x, name = "Outcome_risk",
 ##'             regimes = c("Always_A", "Never_A"),
 ##'             estimator = "tmle")
+##' # summary() subtracts the first regime from the second.
+##' x <- target(x, "outcome_risk_among_initiators", c("Never_A", "Always_A"), treatment_group = 1)
 ##' x$targets
 ##' x$estimator
 ##' @export
@@ -46,11 +54,17 @@ target <- function(x,
                    name,
                    regimes,
                    estimator,
-                   ...) {
+                   ...,
+                   treatment_group = NULL) {
     if (all(!(found <- regimes%in%names(x$regimes)))) {
         stop("The following regimes are not defined:\n",paste0(regimes[!found],collapse = ", "))
     }
     x$targets[[name]][["regimes"]] <- unique(c(x$targets[[name]][["regimes"]],regimes))
+    if (!is.null(treatment_group)) {
+        if (length(treatment_group) != 1L || !is.atomic(treatment_group) || is.na(treatment_group))
+            stop("Supply one observed baseline treatment level for treatment_group.")
+        x$targets[[name]]$treatment_group <- as.character(treatment_group)
+    }
     if (!missing(estimator)){
         x$estimator <- unique(c(x$estimator,estimator))
     }

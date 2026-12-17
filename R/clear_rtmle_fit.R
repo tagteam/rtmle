@@ -25,6 +25,7 @@ clear_rtmle_fit <- function(x) {
     x$models <- clear_fitted_components(x$models)
     x$estimate <- NULL
     x$IC <- NULL
+    x$incremental <- NULL
     x$sequential_outcome_regression <- NULL
     x$run_time_horizons <- NULL
     x$diagnostics <- NULL
@@ -33,6 +34,7 @@ clear_rtmle_fit <- function(x) {
     x$save_fitted_objects <- FALSE
     for (regime_name in names(x$regimes)) {
         x$regimes[[regime_name]]$intervention_probs <- NULL
+        x$regimes[[regime_name]]$alternative_censoring <- NULL
         x$regimes[[regime_name]]$cumulative_intervention_probs <- NULL
         x$regimes[[regime_name]]$ipw_last_nodes <- NULL
         x$regimes[[regime_name]]$intervention_last_nodes <- NULL
