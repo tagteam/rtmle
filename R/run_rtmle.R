@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul  1 2024 (09:11)
 ## Version:
-## Last-Updated: Dec 10 2026 (14:00) 
+## Last-Updated: Dec 18 2026 (12:47) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 658
+##     Update #: 659
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -132,7 +132,8 @@
 #'                           alpha = 0.5),
 #'             ranger = list(fun = "learn_ranger",
 #'                           num.trees = 50,
-#'                           min.node.size = 10)
+#'                           min.node.size = 10,
+#'                           num.threads = 1)
 #'         )
 #'     ),
 #'     time_horizon = tau

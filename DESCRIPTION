@@ -1,6 +1,6 @@
 Package: rtmle
 Title: Analysing Longitudinal Observational and Randomized Data with the Targeted Minimum Loss Estimator
-Version: 2026.12.02
+Version: 2026.12.18
 Authors@R: c(
     person("Helene Charlotte Wiese", "Rytgaard", , "hely@sund.ku.dk", role = c("aut")),
     person("Joshua", "Schwab", role = "ctb", comment = "Maintainer and primary author of the ltmle package which inspired this work"),
@@ -24,7 +24,7 @@ Description: Flexible implementation of targeted minimum loss estimators.
 	     For longitudinal data, `rtmle` can estimate risks and contrasts between strategies using longitudinal targeted minimum loss-based estimation as described by van der Laan and Gruber (2012) <doi:10.1515/1557-4679.1370>.
 License: GPL (>= 3)
 Encoding: UTF-8
-Depends: R (>= 3.5.0)
+Depends: R (>= 4.1.0)
 Imports:
     stats,
     nnls,

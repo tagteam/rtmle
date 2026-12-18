@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Oct 28 2024 (09:26) 
 ## Version: 
-## Last-Updated: Dec 10 2026 (11:41) 
+## Last-Updated: Dec 18 2026 (12:46) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 95
+##     Update #: 96
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -42,7 +42,7 @@
 ##'                             L = seq(-1, 1, length.out = 20))
 ##' if (requireNamespace("ranger", quietly = TRUE)) {
 ##' predicted <- learn_ranger("Y ~ A + L", data = d, intervened_data = d,
-##'                           num.trees = 10, min.node.size = 1)
+##'                           num.trees = 10, min.node.size = 1, num.threads = 1) ## Thread limits; should not usually be specified
 ##' head(predicted$predicted_values)
 ##' }
 ##' @export 
