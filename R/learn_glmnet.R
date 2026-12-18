@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Sep 23 2024 (16:42) 
 ## Version: 
-## Last-Updated: maj  7 2026 (14:53) 
-##           By: Thomas Alexander Gerds
-##     Update #: 136
+## Last-Updated: Dec 10 2026 (11:30) 
+##           By: Johan Sebastian Ohlendorff
+##     Update #: 138
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -39,14 +39,16 @@
 ##' @param nfolds Number of folds for cross-validation. Default is 10.
 ##' @param type.measure Loss function used for cross-validation. Default is
 ##'   deviance.
-#' @param save_fitted_objects Logical. If \code{TRUE}, store the 
-#'   fitted object as element \code{fit}
+##' @param save_fitted_objects Logical. If \code{TRUE}, store the 
+##'   fitted object as element \code{fit}
 ##' @param reuse_fit Optional fitted object returned by a previous call. If
 ##'   supplied, skip fitting and only predict in \code{intervened_data}.
 ##' @param ... Additional arguments passed to \code{\link[glmnet]{glmnet}}.
-##' @return A list whose first element, \code{predicted_values}, is a vector of
-##'   predicted probabilities. Element \code{fit} contains the selected
-##'   coefficients, and element \code{object} contains the fitted model.
+##' @return A list with predictions in
+##'   \code{predicted_values} on the scale of the response
+##'   and the selected penalty and coefficients in
+##'   \code{fit_summary}. With \code{save_fitted_objects = TRUE},
+##'   \code{fit} is the fitted model.
 ##' @seealso \code{\link{superlearn}}, \code{\link{learn_ranger}},
 ##'   \code{\link{learn_glm}}, \code{\link{learn_xgboost}}
 ##' @examples
@@ -56,7 +58,7 @@
 ##' predicted <- learn_glmnet("Y ~ A + L", data = d, intervened_data = d,
 ##'                           lambda = 0.01)
 ##' head(predicted$predicted_values)
-##' predicted$selected.lambda
+##' predicted$fit_summary$selected_lambda
 #' @export
 learn_glmnet <- function(character_formula,
                          data,

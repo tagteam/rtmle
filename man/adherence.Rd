@@ -13,7 +13,9 @@ follow-up data. It must include \code{x$regimes} with
 identifier \code{x$names$id} and a \code{last_interval} column. If
 censoring variables are present,
 \code{x$prepared_data} and \code{x$names$censoring} are used to identify
-censoring times.}
+censoring times. The typical workflow to ensure that these elements are available
+is to prepare using \code{\link{prepare_rtmle_data}} and
+\code{\link{regime}} before using \code{adherence}.}
 
 \item{regimes}{Optional character vector of regime names. If omitted,
 all regimes with a prepared \code{intervention_match} table are used.}
@@ -44,6 +46,7 @@ For each selected regime, the function identifies the first
 data(rtmle_object)
 non_adherence <- adherence(rtmle_object, regimes = "Always_A")
 head(non_adherence)
+summary(non_adherence)
 }
 \seealso{
 \code{\link{plot_adherence}}, \code{\link{summary_adherence}},

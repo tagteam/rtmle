@@ -111,8 +111,7 @@ y <- regime(
         A = factor("1", levels = c("0", "1"))
     ),
     intervene_function = stop_after_bleeding,
-    adherence_model_strata = NULL,
-    verbose = FALSE
+    adherence_model_strata = NULL
 )
 
 # (b) The same dynamic rule can be applied to two treatments. Factorization
@@ -127,8 +126,7 @@ y <- regime(
     ),
     intervene_function = stop_after_bleeding_A_and_B,
     multiple_treatment_factorization = "sequential",
-    adherence_model_strata = NULL,
-    verbose = FALSE
+    adherence_model_strata = NULL
 )
 
 # (c) Separate adherence models for patients with and without the latest
@@ -143,8 +141,7 @@ y <- regime(
         A = factor("1", levels = c("0", "1"))
     ),
     intervene_function = stop_after_bleeding,
-    adherence_model_strata = "bleeding",
-    verbose = FALSE
+    adherence_model_strata = "bleeding"
 )
 
 # This regime deliberately keeps A = 1 after bleeding.  It is therefore a
@@ -157,8 +154,7 @@ y <- regime(
     intervention = data.frame(
         time_node = y$intervention_nodes,
         A = factor("1", levels = c("0", "1"))
-    ),
-    verbose = FALSE
+    )
 )
 
 y <- prepare_rtmle_data(y)

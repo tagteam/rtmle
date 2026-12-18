@@ -72,7 +72,7 @@ typically \code{c(1, 0)} for event/no event.}
 aggregate multiple values within the same interval (e.g., \code{mean},
 \code{median}). For \code{method = "measurement"}, the default is
 \code{mean}; the resulting interval value is carried forward when no
-measurement overlaps an interval. Use \code{last} to select the last
+measurement overlaps an interval. Use \code{"last"} to select the last
 measurement within each interval before carrying it forward.}
 
 \item{fill}{Value used to fill missing cells in the wide-format output.}

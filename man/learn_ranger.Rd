@@ -32,8 +32,9 @@ supplied, skip fitting and only predict in \code{intervened_data}.}
 including hyperparameters.}
 }
 \value{
-A list whose first element, \code{predicted_values}, is a vector of
-  predicted probabilities. Element \code{object} contains the fitted model.
+A list with predictions in \code{predicted_values}. Predictions are probabilities for a binary
+  response and regression predictions otherwise. With
+  \code{save_fitted_objects = TRUE}, \code{fit} contains the fitted forest.
 }
 \description{
 Learn nuisance-parameter models with ranger

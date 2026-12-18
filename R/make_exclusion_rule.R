@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 22 2025 (09:06) 
 ## Version: 
-## Last-Updated: Jul 22 2025 (09:18) 
-##           By: Thomas Alexander Gerds
-##     Update #: 2
+## Last-Updated: Dec 11 2026 (16:29) 
+##           By: Johan Sebastian Ohlendorff
+##     Update #: 3
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -33,6 +33,7 @@
 ##' @examples
 ##' make_exclusion_rule(4,"A","B",recursive = TRUE)
 ##' make_exclusion_rule(4,"A",c("B","C"),recursive = TRUE)
+##' make_exclusion_rule(4,"A",c("B","C"),recursive = FALSE)
 ##' @export 
 ##' @author Thomas A. Gerds <tag@@biostat.ku.dk>
 make_exclusion_rule <- function(timepoint,name_outcome_variable,excluded_variables,recursive = FALSE){

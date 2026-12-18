@@ -15,13 +15,15 @@
 ## ### Code:
 ##' Define a target parameter
 ##'
-##' A target records the regime(s) and estimator used for a target parameter.
+##' A target records the regime(s) for a target parameter. If an estimator
+##' is supplied, \code{target()} also records it in \code{x$estimator}.
+##' \code{\link{summary.rtmle}} uses the first regime as the default reference.
 ##'
 ##' @param x An \code{rtmle} object as returned by \code{\link{rtmle_init}}.
 ##' @param name Name of the target parameter.
 ##' @param regimes Names of the regime(s) involved in the target parameter.
-##' @param estimator Character string specifying the estimator: either
-##'   \code{"tmle"} or \code{"g-formula"}.
+##' @param estimator Optional estimator name recorded on the object.
+##'   Set the estimator used for fitting in \code{\link{run_rtmle}}.
 ##' @param ... Not used.
 ##' @return The modified \code{rtmle} object.
 ##' @seealso \code{\link{regime}}, \code{\link{model_formula}},

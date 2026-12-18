@@ -21,18 +21,24 @@ test_that("treatment trajectories show continuous and discrete representations",
     expect_true(inherits(plot$theme$axis.text.y, "element_blank"))
 
     built <- ggplot2::ggplot_build(plot)
-    expect_length(built$data, 3L)
-    expect_true(any(vapply(
-        plot$layers,
-        function(layer) inherits(layer$geom, "GeomPoint"),
-        logical(1L)
-    )))
-    expect_gt(nrow(built$data[[3L]]), 0L)
+    expect_length(built$data, 4L)
+    expect_s3_class(plot$layers[[4L]]$geom, "GeomPoint")
+    expect_setequal(built$data[[4L]]$colour, "black")
+    expect_false("#000000" %in% built$data[[2L]]$colour)
+    expect_lt(max(built$data[[4L]]$size), min(built$data[[2L]]$linewidth))
+    expect_identical(plot$layers[[2L]]$geom_params$lineend, "round")
+    expect_identical(plot$layers[[3L]]$geom_params$lineend, "butt")
     expect_setequal(
         unique(built$data[[1L]]$xintercept),
         rtmle_object$time_grid_scale
     )
     expect_silent(ggplot2::ggplot_gtable(built))
+
+    lines_only <- plot_treatment_trajectories(rtmle_object, show_points = FALSE)
+    expect_equal(lines_only$data, plot$data)
+    expect_length(lines_only$layers, 2L)
+    expect_s3_class(lines_only$layers[[2L]]$geom, "GeomSegment")
+    expect_true("#000000" %in% ggplot2::ggplot_build(lines_only)$data[[2L]]$colour)
 })
 
 test_that("treatment trajectories use whichever representation is available", {
