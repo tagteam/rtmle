@@ -17,11 +17,12 @@
 ##' Prepare an \code{rtmle} object for estimation by checking the supplied data
 ##' and storing the wide-format analysis data in \code{x$prepared_data}.
 ##'
-##' As part of this preparation, the function 
-##' stores the names of the baseline covariates as \code{x$names$name_baseline_covariates},
-##' the names of the time-dependent covariates (including treatment/intervention variables)
-##' as \code{x$names$name_baseline_covariates}, and the names of constant variables (if any)
-##' as \code{x$names$name_constant_covariates}.
+##' The function stores the following variable names in \code{x$names}:
+##' \describe{
+##'   \item{\code{name_baseline_covariates}}{Baseline covariates.}
+##'   \item{\code{name_time_covariates}}{Time-dependent covariates, including treatments.}
+##'   \item{\code{name_constant_variables}}{Constant variables and missing time-specific columns.}
+##' }
 ##'
 ##' @title Prepare a targeted minimum loss-based analysis
 ##' @param x An object initialized with \code{\link{rtmle_init}} containing
@@ -75,7 +76,7 @@ prepare_rtmle_data <- function(x,...){
         warning("Overwriting existing prepared data object")
     }
     # initialize dataset with outcome data
-    prepared_data <- x$data$outcome_data
+    prepared_data <- data.table::copy(x$data$outcome_data)
     if (NROW(prepared_data) == 0){
         # sanity check
         stop("The data set x$data$outcome_data contains no subjects.")

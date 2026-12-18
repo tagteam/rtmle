@@ -29,8 +29,8 @@
 #'   \code{\link{add_wide_data}}, \code{\link{prepare_rtmle_data}}
 #' @examples
 #' data(rtmle_object)
-#' p <- plot_treatment_trajectories(rtmle_object)
-#' p
+#' small <- subset(rtmle_object, ids = head(rtmle_object$prepared_data$id, 30L))
+#' plot_treatment_trajectories(small)
 #' @importFrom ggplot2 aes facet_grid geom_point geom_segment geom_vline ggplot labs
 #'   scale_colour_manual scale_x_continuous scale_y_continuous theme theme_bw
 #' @export

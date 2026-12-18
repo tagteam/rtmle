@@ -89,8 +89,8 @@ hidden.}
 The function displays the plot. For \code{plot_style = "by_outcome"}, it plots
 and returns a list with \code{data}, the coefficient table, and
 saves the plot in \code{plot}, the \code{ggplot} object. For \code{plot_style = "manhattan"},
-it invisibly returns the \code{ggplot} object directly, but plots
-the object using \code{plotly::ggplotly()} if the \code{plotly} package is available.
+it invisibly returns the \code{ggplot} object. In interactive sessions,
+it displays the plot using \code{plotly::ggplotly()} if \code{plotly} is available.
 It also contains \code{x_cat} and \code{x_index}, which identify model positions.
 }
 \description{

@@ -125,11 +125,10 @@ test_that("factor predictors and named learner specifications work in cross-vali
     # The two learners use either the three observed group risks or the overall risk.
     candidates <- list(groups = list(fun = "glm"),
                        intercept = list(fun = "glm", learn_variables = "absent"))
-    expect_warning(
+    expect_no_warning(
         fit <- superlearn(folds = 3, seed = 13, learners = candidates,
                           character_formula = "y ~ group", outcome_variable = "y",
-                          id_variable = "id", data = d, intervened_data = d[c(120, 60, 1)]),
-        "ensemble_method"
+                          id_variable = "id", data = d, intervened_data = d[c(120, 60, 1)])
     )
     expect_equal(fit$fit_summary, c(groups = 1, intercept = 0))
     expect_equal(as.numeric(fit$predicted_values), c(.75, .5, .25), tolerance = 1e-6)

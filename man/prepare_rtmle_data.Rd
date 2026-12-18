@@ -22,11 +22,12 @@ Prepare an \code{rtmle} object for estimation by checking the supplied data
 and storing the wide-format analysis data in \code{x$prepared_data}.
 }
 \details{
-As part of this preparation, the function 
-stores the names of the baseline covariates as \code{x$names$name_baseline_covariates},
-the names of the time-dependent covariates (including treatment/intervention variables)
-as \code{x$names$name_baseline_covariates}, and the names of constant variables (if any)
-as \code{x$names$name_constant_covariates}.
+The function stores the following variable names in \code{x$names}:
+\describe{
+  \item{\code{name_baseline_covariates}}{Baseline covariates.}
+  \item{\code{name_time_covariates}}{Time-dependent covariates, including treatments.}
+  \item{\code{name_constant_variables}}{Constant variables and missing time-specific columns.}
+}
 }
 \examples{
 data(simulated_cohort)

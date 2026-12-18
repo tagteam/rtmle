@@ -35,13 +35,12 @@
 #' x$data$baseline_data
 #' @export
 add_baseline_data <- function(x,data,...){
-    if (!is.data.frame(data) || !(x$name$id %in% names(data)))
+    if (!is.data.frame(data))
         stop(paste0("'data' needs to be a data.frame (or data.table or tibble) with a variable called ",x$names$id))
     if (!(x$names$id %in% names(data)))
         stop(paste0("'data' needs to contain the subject identifier variable: '",x$names$id,"'"))
-    data.table::setDT(data)
     if (any(duplicated(data[[x$names$id]]))) stop("Duplicated values of subject id variable ",x$names$id," are not allowed in baseline data.")
-    x$data$baseline_data <- data.table::copy(data)
+    x$data$baseline_data <- data.table::as.data.table(data)
     x
 }
 

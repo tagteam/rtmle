@@ -32,13 +32,13 @@
 #' @param mappings Named list of instructions for how to map long-format source variables stored in
 #'   \code{x$long_data$timevar_data}
 #'   onto the discrete time scale. The discretized variables are stored in \code{x$data$timevar_data}.
-#' The mappings/instructions can also be communicated through 
-#'   \code{...}, in the sense that the following are equivalent:
-#'   \code{discretize_data(x, "bloodpressure"=list(method="measurement",fun_aggregate="mean"),
-#'                            "AF"="event")}
-#'   \code{discretize_data(x, mappings=list(
-#'                             "bloodpressure"=list(method="measurement",fun_aggregate="mean"),
-#'                            "AF"="event"))}
+#'   The following calls specify the same mappings through \code{...}
+#'   and \code{mappings}, respectively.
+#'   \preformatted{
+#' bp <- list(method = "measurement", fun_aggregate = "mean")
+#' discretize_data(x, bloodpressure = bp, AF = "event")
+#' discretize_data(x, mappings = list(bloodpressure = bp, AF = "event"))
+#'   }
 #'   A mapping can be a character string naming a built-in
 #'   method (see below) or a named list containing \code{method} and method-specific arguments.
 #'   Each mapping may optionally contain \code{variable}, naming the source

@@ -42,7 +42,7 @@
 ##'                             L = seq(-1, 1, length.out = 20))
 ##' if (requireNamespace("ranger", quietly = TRUE)) {
 ##' predicted <- learn_ranger("Y ~ A + L", data = d, intervened_data = d,
-##'                           num.trees = 10, min.node.size = 1, num.threads = 1) ## Thread limits; should not usually be specified
+##'                           num.trees = 10, min.node.size = 1)
 ##' head(predicted$predicted_values)
 ##' }
 ##' @export 

@@ -132,8 +132,7 @@
 #'                           alpha = 0.5),
 #'             ranger = list(fun = "learn_ranger",
 #'                           num.trees = 50,
-#'                           min.node.size = 10,
-#'                           num.threads = 1)
+#'                           min.node.size = 10)
 #'         )
 #'     ),
 #'     time_horizon = tau

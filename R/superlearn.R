@@ -109,7 +109,8 @@ superlearn <- function(folds,
     N <- NROW(data)
     if (parse_learners){
         stopifnot(length(learners)>1)
-        learners <- parse_learners(list(folds = folds,learners = learners))$learners
+        learners <- parse_learners(list(folds = folds, learners = learners,
+                                        ensemble_method = ensemble_method))$learners
     }
     # set the seed
     if (!missing(seed) && is.numeric(seed)) set.seed(seed)

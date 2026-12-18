@@ -39,8 +39,8 @@ Legend entries are sorted, with states containing \code{Missing} last.
 }
 \examples{
 data(rtmle_object)
-p <- plot_treatment_trajectories(rtmle_object)
-p
+small <- subset(rtmle_object, ids = head(rtmle_object$prepared_data$id, 30L))
+plot_treatment_trajectories(small)
 }
 \seealso{
 \code{\link{add_long_data}}, \code{\link{discretize_data}},

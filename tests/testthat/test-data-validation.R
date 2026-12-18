@@ -124,3 +124,20 @@ test_that("one-interval wide data keep baseline treatment before a regime is reg
     expect_identical(combined$prepared_data$L_0, 1:4)
     expect_identical(combined$prepared_data$age, 51:54)
 })
+
+test_that("data preparation preserves the class and row order of inputs", {
+    x <- rtmle_init(0:1, name_id = "id", name_outcome = "Y")
+    baseline <- data.frame(id = 1:3, age = 51:53)
+    x <- add_baseline_data(x, baseline)
+    expect_identical(class(baseline), "data.frame")
+    outcome <- data.frame(id = c(3, 1, 2), Y_1 = c(1, 0, 0))
+    x <- add_wide_data(x, outcome_data = outcome)
+    prepare_rtmle_data(x)
+    expect_identical(x$data$outcome_data$id, outcome$id)
+
+    data(simulated_cohort)
+    cohort <- simulated_cohort[rev(seq_len(nrow(simulated_cohort))), ]
+    ids <- data.table::copy(cohort$id)
+    register_format(cohort)
+    expect_identical(cohort$id, ids)
+})

@@ -14,7 +14,7 @@
 #----------------------------------------------------------------------
 ## 
 ### Code:
-if (requireNamespace("ltmle")){
+if (requireNamespace("ltmle", quietly = TRUE)){
     library(testthat)
     library(ltmle)
     library(rtmle)
