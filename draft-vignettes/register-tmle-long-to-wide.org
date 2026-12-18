@@ -27,13 +27,7 @@ data format and initialization of the =rtmle= object.
   ld <- register_format(simulated_cohort)
 
   ## Construct exposure-like format
-  treatment <- copy(ld$timevar_data$A)
-  setorder(treatment, id, date)
-  treatment[, run := rleid(value), by = id]
-  ld$timevar_data$exposure <- treatment[value == 1,
-                                        .(start_date = first(date), end_date = last(date)),
-                                        by = .(id, run)
-                                        ][, run := NULL]
+  ld$timevar_data$exposure <- register_format(simulated_cohort, treatment_variables = "A")$timevar_data$A
 
   ## Initialize rtmle object
   x <- rtmle_init(

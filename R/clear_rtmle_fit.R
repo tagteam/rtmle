@@ -3,9 +3,9 @@
 ## Author: Johan Sebastian Ohlendorff
 ## Created: Nov 23 2026 (09:36) 
 ## Version: 
-## Last-Updated: Nov 23 2026 (09:36) 
+## Last-Updated: Dec 18 2026 (10:32) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 1
+##     Update #: 4
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -17,7 +17,7 @@
 clear_rtmle_fit <- function(x) {
     clear_fitted_components <- function(value) {
         if (!is.list(value)) return(value)
-        if (!is.null(names(value))) {
+        if (is.character(value[["formula"]]) || inherits(value[["formula"]], "formula")) {
             value <- value[!names(value) %chin% c("fit", "fit_summary", "fitted_formula")]
         }
         lapply(value, clear_fitted_components)
