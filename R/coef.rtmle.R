@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul  3 2024 (13:48) 
 ## Version: 
-## Last-Updated: jun 18 2026 (09:08) 
-##           By: Thomas Alexander Gerds
-##     Update #: 83
+## Last-Updated: Dec 11 2026 (13:58) 
+##           By: Johan Sebastian Ohlendorff
+##     Update #: 86
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -18,18 +18,19 @@
 #'
 #' Extracts regression coefficients from fitted nuisance-parameter models in an
 #' \code{rtmle} object. This method is used by
-#' \code{\link{plot_model_coefficients}}.
+#' \code{\link{plot_model_coefficients}}. Usable only
+#' for \code{rtmle} objects fitted with \code{learn_glm} or \code{learn_glmnet}.
 #'
 #' @param object A fitted \code{rtmle} object.
 #' @param time_horizon Optional time horizon used when extracting outcome-model
-#'   coefficients. Defaults to the largest fitted time horizon not exceeding the
-#'   object time grid.
+#'   coefficients. Defaults to the largest fitted time horizon.
 #' @param ... Not used.
 #' @return A \code{\link[data.table]{data.table}} with columns identifying the
 #'   time point, regime, node, outcome, coefficient term, and coefficient
 #'   value.
 #' @examples
 #' data(rtmle_object)
+#' head(stats::coef(rtmle_object))
 #' @seealso \code{\link{run_rtmle}}, \code{\link{plot_model_coefficients}}
 #' @export
 #' @method coef rtmle
@@ -38,7 +39,6 @@ coef.rtmle <- function(object,time_horizon,...){
         stop("Can only assess regression coefficients when fitter is either learn_glm or learn_glmnet")
     }
     if (missing(time_horizon)) {
-
         time_horizon <- min(max(object$time_grid),max(object$run_time_horizons))
     }
     df <- do.call(rbind,lapply(object$intervention_nodes,function(k){

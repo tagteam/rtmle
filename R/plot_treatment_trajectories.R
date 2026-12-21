@@ -1,7 +1,5 @@
 ### plot_treatment_trajectories.R ---
 #----------------------------------------------------------------------
-## Plot individual treatment trajectories in continuous and discrete time.
-#----------------------------------------------------------------------
 #' Plot individual treatment trajectories
 #'
 #' Shows subject-level treatment histories from an \code{rtmle} object. When
@@ -13,8 +11,8 @@
 #'
 #' For multiple treatment variables, colour identifies the joint treatment
 #' state (for example, \code{A=1, B=0}), preserving one horizontal trajectory
-#' per subject. In the continuous-time panel, observed point-format values are
-#' overlaid as points; exposure-interval starts and ends are marked as points.
+#' per subject. In the continuous-time panel, small black dots mark observed
+#' point-format values and exposure-interval starts and ends.
 #' Legend entries are sorted, with states containing \code{Missing} last.
 #'
 #' @param x An object of class \code{"rtmle"} containing long-format and/or
@@ -23,18 +21,21 @@
 #'   By default, names in \code{x$names$treatment_options} (or the treatment
 #'   variables of a stored regime) are used. Supplying this argument is useful
 #'   before a regime has been added to an object.
+#' @param show_points Logical. Show black dots on the continuous-time
+#'   trajectories. Defaults to \code{TRUE}.
 #' @return A \code{ggplot2} object. The y-axis contains subjects numbered from
 #'   1 to the number of subjects, but subject labels are intentionally hidden.
 #' @seealso \code{\link{add_long_data}}, \code{\link{discretize_data}},
 #'   \code{\link{add_wide_data}}, \code{\link{prepare_rtmle_data}}
 #' @examples
 #' data(rtmle_object)
-#' p <- plot_treatment_trajectories(rtmle_object)
-#' p
+#' small <- subset(rtmle_object, ids = head(rtmle_object$prepared_data$id, 30L))
+#' plot_treatment_trajectories(small)
 #' @importFrom ggplot2 aes facet_grid geom_point geom_segment geom_vline ggplot labs
 #'   scale_colour_manual scale_x_continuous scale_y_continuous theme theme_bw
 #' @export
-plot_treatment_trajectories <- function(x, treatment_variables = NULL) {
+plot_treatment_trajectories <- function(x, treatment_variables = NULL,
+                                        show_points = TRUE) {
 
     start <- end <- subject <- state <- xintercept <- time <- NULL
 
@@ -44,6 +45,9 @@ plot_treatment_trajectories <- function(x, treatment_variables = NULL) {
     }
     if (!requireNamespace("ggplot2", quietly = TRUE)) {
         stop("Package 'ggplot2' must be installed to use plot_treatment_trajectories().")
+    }
+    if (!is.logical(show_points) || length(show_points) != 1L || is.na(show_points)) {
+        stop("Argument show_points must be TRUE or FALSE.")
     }
 
     id <- x$names$id
@@ -663,6 +667,7 @@ plot_treatment_trajectories <- function(x, treatment_variables = NULL) {
     } else {
         continuous_result$points
     }
+    draw_points <- show_points && !is.null(points)
     discrete <- if (length(wide_variables) > 0L) {
         helper_plot_discrete_segments(
             wide_variables, subject_ids, subject_rank, end_followup, grid
@@ -701,7 +706,8 @@ plot_treatment_trajectories <- function(x, treatment_variables = NULL) {
     nonmissing <- states[!grepl("=Missing($|, )", states) & states != "Missing"]
     palette <- if (length(nonmissing) > 0L) {
         if (length(nonmissing) <= 8L) {
-            c("#000000", "#E69F00", "#56B4E9", "#009E73",
+            first_colour <- if (draw_points) "#7C69B5" else "#000000"
+            c(first_colour, "#E69F00", "#56B4E9", "#009E73",
               "#D55E00", "#0072B2", "#CC79A7", "#F0E442")[seq_along(nonmissing)]
         } else if (exists("hcl.colors", envir = asNamespace("grDevices"),
                           inherits = FALSE)) {
@@ -732,37 +738,47 @@ plot_treatment_trajectories <- function(x, treatment_variables = NULL) {
     }
 
     time_unit <- if (is.null(x$time_unit)) "Time" else x$time_unit
-    p <- ggplot2::ggplot(segments) +
-        ggplot2::geom_segment(
-            ggplot2::aes(x = start, xend = end, y = subject, yend = subject,
-                         colour = state),
+    p <- ggplot2::ggplot(segments)
+    if (!is.null(vertical)) {
+        p <- p + ggplot2::geom_vline(
+            data = vertical,
+            ggplot2::aes(xintercept = xintercept),
+            inherit.aes = FALSE,
+            colour = "grey75",
+            linewidth = 0.35
+        )
+    }
+    segment_mapping <- ggplot2::aes(x = start, xend = end, y = subject,
+                                    yend = subject, colour = state)
+    if (draw_points) {
+        # Round caps keep dots at the start and end inside the trajectory.
+        p <- p + ggplot2::geom_segment(
+            data = segments[segments$panel == "Continuous time", ],
+            mapping = segment_mapping,
+            linewidth = 0.7,
+            lineend = "round"
+        )
+    }
+    if (!draw_points || !is.null(discrete)) {
+        p <- p + ggplot2::geom_segment(
+            data = if (draw_points) segments[segments$panel == "Discrete time", ],
+            mapping = segment_mapping,
             linewidth = 0.7,
             lineend = "butt"
         )
-    if (!is.null(vertical)) {
-        p <- ggplot2::ggplot(segments) +
-            ggplot2::geom_vline(
-                data = vertical,
-                ggplot2::aes(xintercept = xintercept),
-                inherit.aes = FALSE,
-                colour = "grey75",
-                linewidth = 0.35
-            ) +
-            ggplot2::geom_segment(
-                ggplot2::aes(x = start, xend = end, y = subject, yend = subject,
-                             colour = state),
-                linewidth = 0.7,
-                lineend = "butt"
-            )
     }
-    if (!is.null(points)) {
+    if (draw_points) {
         p <- p + ggplot2::geom_point(
             data = points,
-            mapping = ggplot2::aes(x = time, y = subject, colour = state),
+            mapping = ggplot2::aes(x = time, y = subject),
             inherit.aes = FALSE,
-            size = 2.1
+            colour = "black",
+            shape = 16,
+            size = 0.6,
+            stroke = 0
         )
     }
+    panel_expansion <- if (draw_points) c(0.01, 0) else c(0, 0)
     p <- p +
         ggplot2::scale_colour_manual(
             values = palette,
@@ -776,13 +792,13 @@ plot_treatment_trajectories <- function(x, treatment_variables = NULL) {
             } else {
                 grid
             },
-            expand = c(0, 0)
+            expand = panel_expansion
         ) +
         ggplot2::scale_y_continuous(
             limits = c(1, length(subject_ids) + 1L),
             breaks = NULL,
             labels = NULL,
-            expand = c(0, 0)
+            expand = panel_expansion
         ) +
         ggplot2::labs(x = time_unit, y = NULL) +
         ggplot2::theme_bw() +
@@ -792,8 +808,7 @@ plot_treatment_trajectories <- function(x, treatment_variables = NULL) {
             panel.grid.major.y = ggplot2::element_blank(),
             panel.grid.minor = ggplot2::element_blank()
         )
-    ## Keep the requested y scale (1 to N + 1), but allow the marker at the
-    ## first subject position to extend into the lower plot margin.
+    ## Allow strokes at the panel limits to be drawn in full.
     p <- p + ggplot2::coord_cartesian(clip = "off")
     if (length(panel_levels) > 1L) {
         p <- p + ggplot2::facet_grid(. ~ panel, scales = "free_x", space = "free_x")

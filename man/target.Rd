@@ -13,8 +13,8 @@ target(x, name, regimes, estimator, ...)
 
 \item{regimes}{Names of the regime(s) involved in the target parameter.}
 
-\item{estimator}{Character string specifying the estimator: either
-\code{"tmle"} or \code{"g-formula"}.}
+\item{estimator}{Optional estimator name recorded on the object.
+Set the estimator used for fitting in \code{\link{run_rtmle}}.}
 
 \item{...}{Not used.}
 }
@@ -22,7 +22,9 @@ target(x, name, regimes, estimator, ...)
 The modified \code{rtmle} object.
 }
 \description{
-A target records the regime(s) and estimator used for a target parameter.
+A target records the regime(s) for a target parameter. If an estimator
+is supplied, \code{target()} also records it in \code{x$estimator}.
+\code{\link{summary.rtmle}} uses the first regime as the default reference.
 }
 \examples{
 x <- rtmle_init(time_grid = 0:2, name_id = "id", name_outcome = "Y")

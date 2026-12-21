@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Sep 23 2024 (12:49) 
 ## Version: 
-## Last-Updated: Nov 18 2026 (16:13) 
+## Last-Updated: Dec 11 2026 (16:18) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 165
+##     Update #: 166
 #----------------------------------------------------------------------
 ## 
 ### Commentary: 
@@ -30,16 +30,17 @@
 ##' @param learn_variables Optional vector of variable names to include in the
 ##'   learner. Use \code{"NONE"} to fit an intercept-only model that predicts
 ##'   the mean outcome.
-##' @param maxit Number of iterations passed to \code{\link[stats]{glm.fit}}
+##' @param maxit Maximum number of iterations passed to \code{\link[stats]{glm.fit}}
 ##'   and \code{\link[speedglm]{speedglm.wfit}}.
 #' @param save_fitted_objects Logical. If \code{TRUE}, store the 
 #'   fitted object as element \code{fit}
 ##' @param reuse_fit Optional fitted object returned by a previous call. If
 ##'   supplied, skip fitting and only predict in \code{intervened_data}.
 ##' @param ... Additional arguments for the learning phase. Not currently used.
-##' @return A list whose first element, \code{predicted_values}, is a vector of
-##'   predicted probabilities. Element \code{fit} contains a coefficient summary,
-##'   and element \code{object}, when available, contains the fitted model.
+##' @return A list with predicted probabilities in \code{predicted_values}
+##'   and coefficient summaries in \code{fit_summary}. For an intercept-only
+##'   fit, \code{fit_summary} is the observed mean. With
+##'   \code{save_fitted_objects = TRUE}, \code{fit} contains the fitted model.
 ##' @seealso \code{\link{superlearn}}, \code{\link{learn_ranger}},
 ##'   \code{\link{learn_glmnet}}, \code{\link{learn_xgboost}}
 ##' @examples
@@ -48,7 +49,7 @@
 ##'                             L = seq(-1, 1, length.out = 20))
 ##' predicted <- learn_glm("Y ~ A + L", data = d, intervened_data = d)
 ##' head(predicted$predicted_values)
-##' predicted$fit
+##' predicted$fit_summary
 ##' @export 
 ##' @author Thomas A. Gerds <tag@@biostat.ku.dk>
 learn_glm <- function(character_formula,

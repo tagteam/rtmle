@@ -95,7 +95,9 @@ adherence_id_name <- function(x, followup) {
 #'   identifier \code{x$names$id} and a \code{last_interval} column. If
 #'   censoring variables are present,
 #'   \code{x$prepared_data} and \code{x$names$censoring} are used to identify
-#'   censoring times.
+#'   censoring times. The typical workflow to ensure that these elements are available
+#'   is to prepare using \code{\link{prepare_rtmle_data}} and
+#'   \code{\link{regime}} before using \code{adherence}.
 #' @param regimes Optional character vector of regime names. If omitted,
 #'   all regimes with a prepared \code{intervention_match} table are used.
 #' @return A \code{data.table} with one row per regime initiator and the
@@ -117,6 +119,7 @@ adherence_id_name <- function(x, followup) {
 #' data(rtmle_object)
 #' non_adherence <- adherence(rtmle_object, regimes = "Always_A")
 #' head(non_adherence)
+#' summary(non_adherence)
 #' @export
 adherence <- function(x, regimes = NULL) {
     regimes <- resolve_adherence_regimes(x, regimes)

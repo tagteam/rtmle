@@ -29,11 +29,14 @@ fitted object as element \code{fit}}
 supplied, skip fitting and only predict in \code{intervened_data}.}
 
 \item{...}{Additional arguments passed to \code{\link[xgboost]{xgboost}},
-including hyperparameters.}
+including hyperparameters. Use \code{xgboost.nthreads} to set the
+number of threads. The default is two.}
 }
 \value{
-A list whose first element, \code{predicted_values}, is a vector of
-  predicted probabilities. Element \code{object} contains the fitted model.
+A list with predictions in \code{predicted_values}.
+  The prediction scale depends on the
+  XGBoost objective. With \code{save_fitted_objects = TRUE},
+  \code{fit} contains the fitted model.
 }
 \description{
 Learn nuisance-parameter models with xgboost
@@ -44,31 +47,12 @@ intervention-updated data using \code{\link[xgboost]{xgboost}}.
 }
 \examples{
 if (requireNamespace("xgboost", quietly = TRUE)) {
-tau <- 3
-data(simulated_cohort)
-ld <- register_format(simulated_cohort)
-x <- rtmle_init(time_grid = seq(0,20,4),name_id = "id",
-                name_outcome = "stroke",name_competing = "death",
-                name_censoring = "dropout",censored_label = "censored")
-x <- add_long_data(x,
-                   outcome_data=ld$timevar_data$stroke[!duplicated(id)],
-                   censored_data=ld$timevar_data$dropout,
-                   competing_data=ld$timevar_data$death,
-                   timevar_data=ld$timevar_data[c("bleeding","changeSBP","A","B")])
-x <- add_baseline_data(x,data=ld$baseline_data)
-x <- discretize_data(x,start_followup_date=0)
-x <- prepare_rtmle_data(x)
-x <- regime(x,name = "Always_A",
-                    intervention = data.frame(time=x$intervention_nodes,
-                                              "A" = factor("1",levels = c("0","1"))))
-x <- regime(x,name = "Never_A",
-                    intervention = data.frame(time=x$intervention_nodes,
-                                              "A" = factor("0",levels = c("0","1"))))
-x <- target(x,name = "Outcome_risk",
-                  estimator = "tmle",
-                  regimes = c("Always_A","Never_A"))
-x <- model_formula(x)
-x <- run_rtmle(x,learner = "learn_xgboost",time_horizon = 3)
+    d <- data.table::data.table(Y = rep(c(0, 1), 10),
+                               A = rep(c(0, 1, 1, 0), 5),
+                               L = seq(-1, 1, length.out = 20))
+    fit <- learn_xgboost("Y ~ A + L", data = d, intervened_data = d,
+                         xgboost.nrounds = 2L, xgboost.nthreads = 1L)
+    head(fit$predicted_values)
 }
 }
 \seealso{

@@ -61,6 +61,7 @@ register_format <- function(
     stopifnot(inherits(cohort,"simulated_cohort"))
     info <- attr(cohort,"call",exact = TRUE)
     bvars <- names(eval(info$baseline_variables))
+    cohort <- data.table::copy(cohort)
     data.table::setorder(cohort, id, time)
     first <- cohort[, as.integer(.I == .I[1]), by = id][[2]]
     baseline_data <- cohort[first == 1L, c("id", bvars),with = FALSE]

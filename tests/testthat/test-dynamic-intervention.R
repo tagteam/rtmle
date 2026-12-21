@@ -34,7 +34,11 @@ test_that("interplay between regime and model_formula works with arguments adher
         adherence_model_strata = "bleeding"
     )
     x <- model_formula(x,exclusion_rules = list("A_*" = "B_0"),Markov = c("bleeding","stroke","changeSBP"))
-    x$models$time_2$treat_until_bleeding_joint
-    x$models$time_2$treat_until_bleeding_seq
-    x$models$time_2$treat_until_bleeding_ind
+    models <- x$models$time_2
+    expect_named(models$treat_until_bleeding_joint, "A_2,B_2")
+    sequential <- models$treat_until_bleeding_seq[[2]]$B_2
+    independent <- models$treat_until_bleeding_ind$B_2
+    expect_equal(sequential$adherence_model_strata, "bleeding_1")
+    expect_true("A_2" %in% all.vars(as.formula(sequential$formula)))
+    expect_false("A_2" %in% all.vars(as.formula(independent$formula)))
 })

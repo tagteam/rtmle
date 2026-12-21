@@ -3,9 +3,9 @@
 ## Author: Thomas Alexander Gerds
 ## Created: Jul 29 2024 (10:44) 
 ## Version: 
-## Last-Updated: Nov 18 2026 (16:49) 
+## Last-Updated: Dec 16 2026 (15:13) 
 ##           By: Johan Sebastian Ohlendorff
-##     Update #: 221
+##     Update #: 223
 #----------------------------------------------------------------------
 ##
 ### Commentary:
@@ -16,7 +16,7 @@
 ### Code:
 #' Summarize rtmle estimates
 #'
-#' For each target in the object, summarizes risk estimates and their 95%
+#' For each target in the object, summarizes risk estimates and their 95\%
 #' confidence limits. If a target includes multiple regimes, the summary also
 #' includes risk differences and risk ratios.
 #'
@@ -24,15 +24,18 @@
 #' @param object Object to summarize.
 #' @param analysis Name of the analysis to summarize. If omitted, the Main
 #'   analysis and all available subset analyses are combined.
-#' @param digits Number of decimals for confidence intervals.
+#' @param digits Number of decimals for formatted estimates and confidence intervals.
 #' @param targets Names of targets to summarize. Defaults to all targets in the
 #'   object.
 #' @param reference (Optional) Named list of reference regimes, one for each target.
+#'   By default, use the first regime listed when the target was defined.
 #' @param ... Not used.
 #' @details When \code{analysis} is omitted, the Main analysis is row-bound
 #'   with all available subset analyses.
 #' @return A \code{\link[data.table]{data.table}} with estimates, confidence
-#'   limits, and, when relevant, regime contrasts.
+#'   limits, and, when relevant, regime contrasts. The column
+#'   \code{Estimate (CI_95)} displays risks as percentages and risk
+#'   differences in percentage points.
 #' @seealso \code{\link{run_rtmle}}, \code{\link{target}},
 #'   \code{\link{cheap_bootstrap}}, \code{\link{plot.rtmle}}
 #' @examples
@@ -219,7 +222,7 @@ summary.rtmle <- function(object,analysis = "Main_analysis",targets,reference = 
                             risk_ratio_boot_upper <- exp(log(risk_ratio_estimate) + tq * cheap_scale * sqrt(cheap_log_variance))
                             data.table::set(e1,j = "Bootstrap_lower",value = c(risk_difference_boot_lower,risk_ratio_boot_lower))
                             data.table::set(e1,j = "Bootstrap_upper",value = c(risk_difference_boot_upper,risk_ratio_boot_upper))
-                            data.table::set(e1,j = "Bootstrap_standard_error",value = c(sqrt(cheap_variance),sqrt(cheap_log_variance)))
+                            data.table::set(e1,j = "Bootstrap_standard_error",value = cheap_scale * c(sqrt(cheap_variance),sqrt(cheap_log_variance)))
                         }
                         if (analysis != "Main_analysis"){
                             data.table::set(e1,j = subset_variable,value = analysis_levels[[level]])
